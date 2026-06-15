@@ -1,1111 +1,1417 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
-  Shield, User, MapPin, Briefcase, Wallet, Bell, Clock, LogOut,
-  ChevronRight, Camera, Phone, ArrowRight, HelpCircle, Activity,
-  Power, Check, Star, TrendingUp, Zap, ChevronLeft, BarChart2,
-  MessageSquare, AlertCircle, CheckCircle, Info, Lock, FileText,
-  Home, List, Search, Calendar, Settings, X
+  Shield, ShieldCheck, User, MapPin, MapPinned, Briefcase, Wallet, Bell, BellRing,
+  Clock, LogOut, ChevronRight, ChevronLeft, ChevronDown, Camera, Phone,
+  ArrowRight, HelpCircle, Power, Check, CheckCircle, Star, TrendingUp, Zap,
+  MessageSquare, AlertCircle, Info, Lock, FileText, FileCheck, LayoutDashboard,
+  Search, Calendar, Settings, X, QrCode, Navigation, Upload, PhoneCall,
+  Crosshair, PlayCircle, XCircle, GraduationCap, Banknote, Sparkles, CreditCard,
+  Download, Pencil, RefreshCw, Headphones, Siren, LocateFixed, Building2,
+  ClipboardList, Menu, CircleDot, Eye, Filter, HeartPulse, Package,
 } from 'lucide-react';
+import {
+  ENTERPRISE, OB_STEPS, OB_IDS, SERVICES, TRAINING, DECLINE_REASONS, CANCEL_REASONS,
+  JOBS, NOTIFS, PAYOUTS, DOCUMENTS, HELP_TOPICS, WEEK_DAYS,
+} from './data.js';
 
 // =====================================================
-// CONSTANTS & MOCKS
+// ICON RESOLUTION (string → component, used by data.js)
 // =====================================================
-const OB_STEPS = [
-  { id:'terms',       label:'Terms & Consent',    sub:'Legal agreements' },
-  { id:'profile',     label:'Basic Profile',       sub:'Personal details' },
-  { id:'address',     label:'USA Address',         sub:'Location & service area' },
-  { id:'identity',    label:'Identity Docs',       sub:'Government ID upload' },
-  { id:'background',  label:'Background Check',    sub:'FCRA authorization' },
-  { id:'tax',         label:'Tax Info (W-9)',       sub:'IRS tax details' },
-  { id:'payout',      label:'Payout Setup',        sub:'Bank direct deposit' },
-  { id:'emergency',   label:'Emergency Contact',   sub:'Safety escalation' },
-  { id:'availability',label:'Availability',        sub:'Working hours' },
-  { id:'services',    label:'Service Preferences', sub:'Buddy service types' },
-  { id:'review',      label:'Review & Submit',     sub:'Final submission' },
-];
-const OB_IDS = OB_STEPS.map(s => s.id);
+const ICONS = {
+  FileCheck, User, MapPin, CreditCard, ShieldCheck, GraduationCap, FileText,
+  Banknote, PhoneCall, Clock, Briefcase, Check, Zap, Sparkles, Navigation,
+  HeartPulse, Package,
+};
+const Ic = ({ name, ...p }) => { const C = ICONS[name] || Info; return <C {...p} />; };
 
-const JOBS = [
-  { id:'JOB-2001', type:'EV Charging',      customer:'Sarah Miller',  phone:'+1(214)555-0187', loc:'2100 McKinney Ave, Dallas TX 75201',   area:'Uptown Dallas',    dist:'2.1 mi', earn:45, dur:'45 min', status:'new',         sla:'10:30 AM', date:'Jun 7, 2026',  instr:'Tesla Model Y Level-2. Space #14. Code 4521.',              pay:'Stripe Credit Card',   images:[] },
-  { id:'JOB-2002', type:'Parking Assist',   customer:'James Richards', phone:'+1(972)555-0245', loc:'500 Commerce St, Dallas TX 75202',     area:'Downtown Dallas',  dist:'3.4 mi', earn:35, dur:'30 min', status:'new',         sla:'2:00 PM',  date:'Jun 7, 2026',  instr:'Corporate event valet. Main foyer. Formal attire.',         pay:'Enterprise Contract',  images:[] },
-  { id:'JOB-2003', type:'Shop Buddy',       customer:'Anna Williams', phone:'+1(214)555-0390', loc:'8687 N Central Expy, Dallas TX 75225', area:'North Dallas',     dist:'4.2 mi', earn:28, dur:'40 min', status:'new',         sla:'3:00 PM',  date:'Jun 7, 2026',  instr:'Grocery pickup from Whole Foods. List provided in app.',    pay:'In-App Wallet',        images:[] },
-  { id:'JOB-1005', type:'Home Cleaning',    customer:'Emily K.',       phone:'+1(469)555-0312', loc:'1800 Main St, Dallas TX 75201',        area:'Deep Ellum',       dist:'1.8 mi', earn:85, dur:'2 hrs',  status:'completed',   sla:'9:00 AM',  date:'Jun 6, 2026',  completedAt:'11:15 AM', rating:5, pay:'In-App Wallet' },
-  { id:'JOB-1004', type:'Parcel Delivery',  customer:'Robert P.',      phone:'+1(214)555-0089', loc:'8687 N Central Expy, Dallas TX',       area:'North Dallas',     dist:'5.2 mi', earn:30, dur:'1 hr',   status:'cancelled',   date:'Jun 6, 2026', cancelReason:'Customer unavailable', pay:'In-App Wallet' },
-  { id:'JOB-1003', type:'EV Charging',      customer:'David L.',       phone:'+1(214)555-0412', loc:'2500 Ross Ave, Dallas TX',             area:'Greenville Ave',   dist:'1.2 mi', earn:25, dur:'40 min', status:'rejected',    date:'Jun 5, 2026', rejectReason:'Too far from home area', pay:'Stripe Instant' },
-  { id:'JOB-1002', type:'EV Charging',      customer:'Linda K.',       phone:'+1(972)555-0591', loc:'3000 Turtle Creek Blvd, Dallas TX',    area:'Oak Lawn',         dist:'3.1 mi', earn:50, dur:'50 min', status:'issueRaised', date:'Jun 4, 2026', issueDesc:'Charging unit malfunction — awaiting admin verification.', pay:'Enterprise Contract' },
-  { id:'JOB-1001', type:'Senior Care',      customer:'Margaret T.',    phone:'+1(214)555-0733', loc:'1400 Elm St, Dallas TX 75202',         area:'Downtown Dallas',  dist:'2.8 mi', earn:60, dur:'1.5 hrs',status:'completed',   date:'Jun 4, 2026', completedAt:'9:34 AM', rating:4, pay:'In-App Wallet' },
-];
+// =====================================================
+// REUSABLE PRESENTATIONAL COMPONENTS (module scope = stable)
+// =====================================================
+function UploadTile({ done, label, sub, onClick }) {
+  return (
+    <div className={`upload-tile ${done ? 'done' : ''}`} onClick={onClick}>
+      <div style={{ width: 44, height: 44, borderRadius: 12, margin: '0 auto 10px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: done ? 'var(--success)' : 'var(--brand-light)', color: done ? '#fff' : 'var(--brand)' }}>
+        {done ? <Check size={22} /> : <Camera size={22} />}
+      </div>
+      <div style={{ fontWeight: 700, fontSize: 14, color: done ? 'var(--success)' : 'var(--text-primary)' }}>{done ? `${label} uploaded` : label}</div>
+      {sub && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>{sub}</div>}
+    </div>
+  );
+}
 
-const NOTIFS = [
-  { id:1, title:'Job Dispatched',    body:'JOB-2001 assigned. Accept within 30 seconds.',                    time:'2 min ago',   type:'job',    read:false },
-  { id:2, title:'Document Approved', body:'Background check verified successfully.',                         time:'1 hr ago',    type:'system', read:false },
-  { id:3, title:'Payout Processed',  body:'$420.00 transferred to Chase Bank ending 7823.',                  time:'1 day ago',   type:'payout', read:true  },
-  { id:4, title:'Profile Approved',  body:'Buddy profile approved by ABC Home Services.',                    time:'3 days ago',  type:'system', read:true  },
-  { id:5, title:'New Job Available', body:'EV Charging job in Uptown Dallas — $45, 2.1 mi away.',           time:'4 days ago',  type:'job',    read:true  },
-];
+function Toggle({ on, onClick }) {
+  return <div className={`toggle ${on ? 'on' : ''}`} onClick={onClick}><div className="toggle-knob" /></div>;
+}
+
+function Modal({ title, sub, icon, onClose, children, max = 540, accent = 'var(--brand)' }) {
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="modal" style={{ maxWidth: max, position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" onClick={onClose}><X size={18} /></button>
+        {(title || icon) && (
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 22, paddingRight: 30 }}>
+            {icon && <div style={{ width: 48, height: 48, borderRadius: 14, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--brand-light)', color: accent }}>{icon}</div>}
+            <div><h2 style={{ fontSize: 21 }}>{title}</h2>{sub && <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 2 }}>{sub}</p>}</div>
+          </div>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ icon, bg, color, value, label }) {
+  return (
+    <div className="stat-card">
+      <div className="stat-icon" style={{ background: bg, color }}>{icon}</div>
+      <div><div className="stat-value">{value}</div><div className="stat-label">{label}</div></div>
+    </div>
+  );
+}
+
+function KV({ label, value, big, color }) {
+  return <div><div className="kv-label">{label}</div><div style={{ fontWeight: 700, fontSize: big ? 28 : 15, color: color || 'var(--text-primary)', lineHeight: 1.3, letterSpacing: big ? '-0.02em' : 0 }}>{value}</div></div>;
+}
+
+function EmptyState({ icon, title, text, action }) {
+  return (
+    <div className="card" style={{ textAlign: 'center', padding: '80px 32px' }}>
+      <div className="empty-ic">{icon}</div>
+      <h2 style={{ fontSize: 22, marginBottom: 10 }}>{title}</h2>
+      <p style={{ color: 'var(--text-secondary)', fontSize: 15, maxWidth: 420, margin: '0 auto 24px', lineHeight: 1.6 }}>{text}</p>
+      {action}
+    </div>
+  );
+}
+
+// Decorative QR pattern (deterministic, no library)
+function QrPattern() {
+  const cells = [];
+  const grid = 11;
+  for (let y = 0; y < grid; y++) for (let x = 0; x < grid; x++) {
+    const corner = (x < 3 && y < 3) || (x > grid - 4 && y < 3) || (x < 3 && y > grid - 4);
+    const on = corner || ((x * 7 + y * 5 + x * y) % 3 === 0);
+    if (on) cells.push(<rect key={`${x}-${y}`} x={x * 9 + 2} y={y * 9 + 2} width={8} height={8} rx={1.5} fill="#14152B" />);
+  }
+  return (
+    <div className="qr-box">
+      <svg viewBox="0 0 103 103">{cells}</svg>
+    </div>
+  );
+}
+
+function Logo({ light }) {
+  return (
+    <div className="brand-wordmark" style={{ color: light ? '#fff' : 'var(--text-primary)' }}>
+      <div className="brand-logo">V</div> Vizehelp <span style={{ fontWeight: 600, color: light ? 'rgba(255,255,255,0.6)' : 'var(--text-secondary)', fontSize: 15 }}>Buddy</span>
+    </div>
+  );
+}
+
+function StatusPill({ status }) {
+  const map = {
+    completed: ['badge-success', 'Completed'], paid: ['badge-success', 'Paid'], verified: ['badge-success', 'Verified'],
+    new: ['badge-blue', 'Available'], processing: ['badge-warning', 'Processing'], pending: ['badge-warning', 'Pending Review'],
+    expiring: ['badge-warning', 'Expiring Soon'], cancelled: ['badge-neutral', 'Cancelled'], declined: ['badge-neutral', 'Declined'],
+    disputed: ['badge-danger', 'Disputed'], failed: ['badge-danger', 'Failed'],
+  };
+  const [cls, txt] = map[status] || ['badge-neutral', status];
+  return <span className={`badge ${cls}`}>{txt}</span>;
+}
 
 // =====================================================
 // MAIN APP
 // =====================================================
 export default function App() {
-  // ── routing ──
-  const [screen, setScreen] = useState('login'); // invite|login|otp|suspended|rejection|onboarding|pending|dashboard
-  const [step,   setStep  ] = useState('terms');
-  const [tab,    setTab   ] = useState('home');
+  // routing
+  const [screen, setScreen] = useState('login'); // login|otp|pending|rejection|suspended|onboarding|dashboard
+  const [step, setStep] = useState('terms');
+  const [tab, setTab] = useState('home');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // ── simulator ──
+  // simulator
   const [simStatus, setSimStatus] = useState('new');
-  const [inviteFlow,setInviteFlow] = useState(true);
 
-  // ── auth ──
+  // auth
   const [inviteId, setInviteId] = useState('ABC123');
-  const [phone,    setPhone   ] = useState('');
-  const [otp,      setOtp     ] = useState('');
+  const [phone, setPhone] = useState('(214) 555-0187');
+  const [otp, setOtp] = useState('');
+  const [otpErr, setOtpErr] = useState('');
+  const [authErr, setAuthErr] = useState('');
+  const [otpTimer, setOtpTimer] = useState(300);
 
-  // ── forms ──
-  const [pf, setPf] = useState({ firstName:'Marcus', middleName:'', lastName:'Johnson', email:'marcus.j@vizehelp.com', dob:'1995-03-15', lang:'English' });
-  const [af, setAf] = useState({ street:'4521 Oak Lawn Ave', apt:'Suite 200', city:'Dallas', state:'TX', zip:'75219', area:'Uptown Dallas', miles:'25' });
-  const [idf,setIdf] = useState({ type:"Driver's License", front:false, back:false, selfie:false, expiry:'12/31/2029', istate:'TX' });
-  const [bgOk, setBgOk] = useState(false);
-  const [tf, setTf] = useState({ class:'Individual / Sole Proprietor', name:'Marcus Johnson', biz:'', tin:'', addr:'4521 Oak Lawn Ave, Dallas TX 75219', cert:false });
-  const [payf,setPayf] = useState({ holder:'Marcus Johnson', bank:'Chase Bank U.S.', routing:'', account:'', confirm:'', type:'Checking', debit:'' });
-  const [emf, setEmf ] = useState({ name:'Sarah Johnson', rel:'Spouse', phone:'+1(512)555-0814', email:'sarah.j@example.com' });
-  const [avf, setAvf ] = useState({ days:['Mon','Tue','Wed','Thu','Fri'], start:'08:00', end:'17:00', brk:'12:00–13:00', instant:true, sched:true });
-  const [svcs,setSvcs] = useState(['ev','clean','parking']);
+  // onboarding forms
+  const [pf, setPf] = useState({ firstName: 'Marcus', lastName: 'Johnson', email: 'marcus.j@vizehelp.com', dob: '1995-03-15', lang: 'English' });
+  const [af, setAf] = useState({ street: '4521 Oak Lawn Ave', apt: 'Suite 200', city: 'Dallas', state: 'TX', zip: '75219', area: 'Uptown Dallas', miles: '25' });
+  const [idf, setIdf] = useState({ type: "Driver's License", front: false, back: false, selfie: false, expiry: '12/31/2029', istate: 'TX' });
+  const [consents, setConsents] = useState({ tos: true, privacy: true, nda: true, esign: true });
+  const [bgOk, setBgOk] = useState(true);
+  const [training, setTraining] = useState(() => Object.fromEntries(TRAINING.map((t) => [t.id, t.done])));
+  const [tf, setTf] = useState({ cls: 'Individual / Sole Proprietor', tin: '', certify: true });
+  const [payf, setPayf] = useState({ holder: 'Marcus Johnson', bank: 'Chase Bank U.S.', routing: '', account: '', type: 'Checking' });
+  const [emf, setEmf] = useState({ name: 'Sarah Johnson', rel: 'Spouse', phone: '(512) 555-0814' });
+  const [avf, setAvf] = useState({ days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], start: '08:00', end: '17:00', instant: true, sched: true });
+  const [svcs, setSvcs] = useState(['ev', 'clean', 'parking']);
 
-  // ── dashboard ──
-  const [online,   setOnline  ] = useState(false);
-  const [histTab,  setHistTab ] = useState('All');
-  const [jobs,     setJobs    ] = useState(JOBS);
-  const [notifs,   setNotifs  ] = useState(NOTIFS);
-  const [ticket,   setTicket  ] = useState({ cat:'Customer not available', id:'', desc:'', done:false });
-  const [earnings, setEarnings] = useState({ today:125, week:680, month:2850, total:8420, pending:420, paid:8000, tips:180, bonus:95, deduct:25, count:42 });
+  // dashboard
+  const [online, setOnline] = useState(true);
+  const [locationOn, setLocationOn] = useState(false);
+  const [jobs, setJobs] = useState(JOBS);
+  const [notifs, setNotifs] = useState(NOTIFS);
+  const [histFilter, setHistFilter] = useState('all');
+  const [earnings] = useState({ today: 125, week: 680, month: 2850, total: 8420, pending: 420, paid: 8000, tips: 180, bonus: 95, deduct: 25, count: 42 });
+  const [settings, setSettings] = useState({ push: true, locTrack: true, instant: true, marketing: false });
+  const [editProfile, setEditProfile] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
 
-  // ── active job ──
-  const [aJob,  setAJob  ] = useState(null);
-  const [jStep, setJStep ] = useState(null); // dispatched|accepted|onway|arrived|otp|started|waiting
-  const [otpV,  setOtpV  ] = useState('');
-  const [otpE,  setOtpE  ] = useState('');
-  const [proof, setProof ] = useState({ before:false, after:false, notes:'', sig:'' });
-  const [cl,    setCl    ] = useState({ loc:false, check:false, assist:false, photo:false, notes:false });
-  
-  // ── modals ──
+  // active job
+  const [aJob, setAJob] = useState(null);
+  const [jStep, setJStep] = useState(null); // dispatched|accepted|onway|arrived|started|waiting
+  const [startMode, setStartMode] = useState('otp'); // otp|qr
+  const [checklist, setChecklist] = useState({});
+  const [proof, setProof] = useState({ before: false, after: false });
+  const [jobTimer, setJobTimer] = useState(30);
+
+  // modals
+  const [detailJob, setDetailJob] = useState(null);
   const [showDecline, setShowDecline] = useState(false);
   const [declineReason, setDeclineReason] = useState('');
+  const [showCancel, setShowCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
   const [showSafety, setShowSafety] = useState(false);
-  const [showOffline, setShowOffline] = useState(false);
-  const [offlineReason, setOfflineReason] = useState('');
+  const [showLocation, setShowLocation] = useState(false);
+  const [toast, setToast] = useState('');
 
-  const unread = notifs.filter(n=>!n.read).length;
+  const unread = notifs.filter((n) => !n.read).length;
 
-  const verifyOtp = () => {
-    if(otp.length < 4){ alert('Enter a 4-digit OTP code.'); return; }
-    if(simStatus==='new')       { setStep('terms'); setScreen('onboarding'); }
-    else if(simStatus==='review')    setScreen('pending');
-    else if(simStatus==='approved')  { setScreen('dashboard'); setTab('home'); setOnline(true); }
-    else if(simStatus==='rejected')  setScreen('rejection');
-    else if(simStatus==='resubmit')  setScreen('rejection');
-    else if(simStatus==='suspended') setScreen('suspended');
+  // ── timers ──
+  useEffect(() => {
+    if (screen !== 'otp') return undefined;
+    const id = setInterval(() => setOtpTimer((t) => (t > 0 ? t - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [screen]);
+
+  useEffect(() => {
+    if (jStep !== 'dispatched') return undefined;
+    const id = setInterval(() => setJobTimer((t) => (t > 0 ? t - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [jStep]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(''), 2600);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const flash = (m) => setToast(m);
+  const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+  // ── handlers ──
+  const sendCode = () => {
+    if (!inviteId.trim()) { setAuthErr('Enterprise invite code is required.'); return; }
+    if (phone.replace(/\D/g, '').length < 10) { setAuthErr('Enter a valid 10-digit US phone number.'); return; }
+    setAuthErr(''); setOtp(''); setOtpErr(''); setOtpTimer(300); setScreen('otp');
   };
 
+  const verifyOtp = () => {
+    if (otp.replace(/\D/g, '').length < 4) { setOtpErr('Enter the 4-digit verification code.'); return; }
+    setOtpErr('');
+    if (simStatus === 'new') { setStep('terms'); setScreen('onboarding'); }
+    else if (simStatus === 'review') setScreen('pending');
+    else if (simStatus === 'approved') { setScreen('dashboard'); setTab('home'); }
+    else if (simStatus === 'rejected') setScreen('rejection');
+    else if (simStatus === 'suspended') setScreen('suspended');
+  };
+
+  const goLogout = () => { setScreen('login'); setOtp(''); setTab('home'); setAJob(null); setJStep(null); };
+
+  const idx = OB_IDS.indexOf(step);
+  const obPct = Math.round((idx / (OB_IDS.length - 1)) * 100);
+  const nextStep = () => { if (idx < OB_IDS.length - 1) setStep(OB_IDS[idx + 1]); };
+  const prevStep = () => { if (idx > 0) setStep(OB_IDS[idx - 1]); else setScreen('login'); };
+
   const dispatchJob = useCallback(() => {
-    const j = { id:'JOB-9001', type:'EV Buddy (Charging)', customer:'Sarah Miller', phone:'+1(214)555-0187', loc:'2100 McKinney Ave, Dallas TX 75201', area:'Uptown Dallas', dist:'2.1 mi', earn:45, dur:'45 min', sla:'10:30 AM', date:'Jun 7, 2026', instr:'Tesla Model Y – Level-2 charge. Space #14. Access code 4521.', pay:'Stripe Credit Card', images:[] };
-    setAJob(j); setJStep('dispatched'); setTab('jobs');
+    const j = JOBS.find((x) => x.id === 'JOB-2001');
+    setAJob({ ...j }); setJobTimer(30); setJStep('dispatched'); setStartMode('otp'); setChecklist({}); setProof({ before: false, after: false });
+    setTab('active'); setShowDecline(false);
   }, []);
 
-  const nextStep = cur => { const i=OB_IDS.indexOf(cur); if(i<OB_IDS.length-1) setStep(OB_IDS[i+1]); };
-  const prevStep = cur => { const i=OB_IDS.indexOf(cur); if(i>0) setStep(OB_IDS[i-1]); else setScreen('login'); };
+  const acceptFromList = (j) => { setAJob({ ...j }); setJStep('accepted'); setStartMode('otp'); setChecklist({}); setProof({ before: false, after: false }); setDetailJob(null); setTab('active'); flash(`Accepted ${j.id}`); };
 
-  // ─────────────────────────────────────────
-  // UI HELPERS
-  // ─────────────────────────────────────────
-  const UB = ({ done, label, onClick }) => (
-    <div className="card" onClick={onClick} style={{flex: 1, textAlign:'center', background:done?'var(--status-success-bg)':'var(--bg-app)', border:done?'1px solid var(--status-success)':'1px dashed var(--border-medium)', cursor:'pointer', padding:'24px 16px', borderRadius:'var(--radius-md)', transition:'var(--transition)'}}>
-      <Camera size={28} style={{margin:'0 auto 12px', color:done?'var(--status-success)':'var(--brand-blue)'}}/>
-      <div style={{fontWeight:600, fontSize:14, color:done?'var(--status-success)':'var(--text-primary)'}}>{done?`✓ ${label}`:label}</div>
+  const toggleOnline = () => {
+    if (online) { setOnline(false); return; }
+    if (!locationOn) { setShowLocation(true); return; }
+    setOnline(true); flash('You are now online');
+  };
+
+  const completeJob = (confirmed) => {
+    if (!aJob) return;
+    setJobs((p) => [{ ...aJob, status: confirmed ? 'completed' : 'disputed', date: 'Jun 7, 2026', issueDesc: confirmed ? undefined : 'Dispute filed by customer — under review.' }, ...p]);
+    setAJob(null); setJStep(null); setTab('home');
+    flash(confirmed ? 'Job completed — earnings updated' : 'Dispute filed — under review');
+  };
+
+  const SVC = (id) => SERVICES.find((s) => s.id === id);
+
+  // =====================================================
+  // SIMULATOR DOCK (JSX value — avoids remount/focus loss)
+  // =====================================================
+  const simDock = (
+    <div className="sim-dock">
+      <span className="sim-tag"><Zap size={13} /> Demo Console</span>
+      <span className="vline" />
+      <select value={simStatus} onChange={(e) => setSimStatus(e.target.value)}>
+        <option value="new">New → Onboarding</option>
+        <option value="review">Under Review</option>
+        <option value="approved">Approved → Dashboard</option>
+        <option value="rejected">Action Required</option>
+        <option value="suspended">Suspended</option>
+      </select>
+      <button className="sim-btn" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }} onClick={() => { setScreen('login'); }}>Login</button>
+      {screen === 'dashboard' && online && !aJob && (
+        <button className="sim-btn" style={{ background: 'var(--success)', color: '#fff' }} onClick={dispatchJob}>Dispatch Job</button>
+      )}
+      {jStep === 'waiting' && (
+        <>
+          <button className="sim-btn" style={{ background: 'var(--brand)', color: '#fff' }} onClick={() => completeJob(true)}>Customer Confirms</button>
+          <button className="sim-btn" style={{ background: 'var(--danger)', color: '#fff' }} onClick={() => completeJob(false)}>Raise Dispute</button>
+        </>
+      )}
     </div>
   );
 
-  const SimDock = () => (
-    <div className="simulator-dock">
-      <div style={{fontWeight: 700, color: 'var(--brand-blue)', letterSpacing: 1, textTransform: 'uppercase', fontSize: 13}}>⚡ Developer Simulator</div>
-      <div style={{display:'flex', gap: 12, alignItems:'center'}}>
-        <label style={{display:'flex', alignItems:'center', gap: 6, fontSize: 13}}><input type="radio" checked={inviteFlow} onChange={()=>{setInviteFlow(true);setScreen('invite');}}/> Invite Link</label>
-        <label style={{display:'flex', alignItems:'center', gap: 6, fontSize: 13}}><input type="radio" checked={!inviteFlow} onChange={()=>{setInviteFlow(false);setScreen('login');}}/> Direct Login</label>
-        <div style={{width: 1, height: 24, background:'rgba(255,255,255,0.2)', margin:'0 8px'}}/>
-        <select value={simStatus} onChange={e=>setSimStatus(e.target.value)} style={{padding:'8px 12px', borderRadius:'var(--radius-sm)', background:'#333', color:'white', border:'1px solid rgba(255,255,255,0.2)', fontSize: 13}}>
-          <option value="new">New → Onboarding</option>
-          <option value="review">Under Review</option>
-          <option value="approved">Approved → Dashboard</option>
-          <option value="rejected">Rejected / Action Req</option>
-          <option value="suspended">Suspended</option>
-        </select>
-        <button className="btn btn-primary" style={{padding:'8px 16px', fontSize: 13, background:'rgba(255,255,255,0.1)'}} onClick={()=>setScreen('otp')}>Go to OTP →</button>
-        {screen === 'dashboard' && online && !aJob && (
-          <button className="btn btn-primary" style={{padding:'8px 16px', fontSize: 13, background:'var(--status-success)', color:'white'}} onClick={dispatchJob}>Dispatch Test Job</button>
-        )}
-        {jStep === 'waiting' && (
-          <>
-            <button className="btn btn-primary" style={{padding:'8px 16px', fontSize: 13, background:'var(--brand-blue)', color:'white'}} onClick={() => { 
-              setEarnings(p=>({...p,today:p.today+45,pending:p.pending+45})); 
-              setJobs(p=>[{...aJob,status:'completed'},...p]); 
-              setAJob(null); setJStep(null); setTab('home'); 
-            }}>Customer Confirms</button>
-            <button className="btn btn-primary" style={{padding:'8px 16px', fontSize: 13, background:'var(--status-danger)', color:'white'}} onClick={() => { 
-              setJobs(p=>[{...aJob,status:'issueRaised',issueDesc:'Dispute filed.'},...p]); 
-              setAJob(null); setJStep(null); setTab('home'); 
-            }}>Raise Dispute</button>
-          </>
-        )}
-      </div>
+  const toastEl = toast && (
+    <div style={{ position: 'fixed', bottom: 78, left: '50%', transform: 'translateX(-50%)', background: 'var(--text-primary)', color: '#fff', padding: '13px 22px', borderRadius: 'var(--radius-full)', fontSize: 14, fontWeight: 600, zIndex: 9998, boxShadow: 'var(--shadow-lg)', display: 'flex', alignItems: 'center', gap: 9 }}>
+      <CheckCircle size={17} /> {toast}
     </div>
   );
 
-  // ─────────────────────────────────────────
-  // SCREEN: AUTH & INVITE
-  // ─────────────────────────────────────────
-
+  // =====================================================
+  // SCREEN: LOGIN (US-001, US-002)
+  // =====================================================
   if (screen === 'login') return (
     <div className="split-layout animate-fade">
-      <SimDock />
+      {simDock}
       <div className="split-left">
-        <div><div style={{fontSize:24, fontWeight:800, letterSpacing:-1}}>Vizehelp</div></div>
+        <Logo light />
         <div>
-          <h1 className="hero-title">Welcome Back,<br/>Buddy.</h1>
-          <p className="hero-subtitle">Sign in to manage your profile,<br/>track earnings, and accept incoming jobs.</p>
+          <h1 className="hero-title">Work that<br />moves with you.</h1>
+          <p className="hero-subtitle" style={{ marginBottom: 40 }}>Sign in with your enterprise code to accept jobs, track earnings in USD, and manage your Buddy profile — all in one place.</p>
+          {[
+            { ic: <Briefcase size={18} />, b: 'Enterprise-dispatched jobs', p: 'Accept assignments matched to your area & skills.' },
+            { ic: <Wallet size={18} />, b: 'Weekly USD payouts', p: 'Direct deposit with full earnings breakdown.' },
+            { ic: <ShieldCheck size={18} />, b: 'Verified & secure', p: 'Background-checked, audited, enterprise-isolated.' },
+          ].map((f, i) => (
+            <div className="hero-feature" key={i}><div className="hero-feature-ic">{f.ic}</div><div><b>{f.b}</b><p>{f.p}</p></div></div>
+          ))}
         </div>
-        <div style={{color:'rgba(255,255,255,0.5)', fontSize: 13}}>© 2026 Vizehelp Inc.</div>
+        <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13 }}>© 2026 Vizehelp Inc. · USA Enterprise Platform</div>
       </div>
       <div className="split-right">
-        <div className="form-container">
-          <h2 style={{fontSize: 32, marginBottom: 16}}>Sign In</h2>
-          <p style={{color:'var(--text-secondary)', marginBottom: 40, fontSize: 16, lineHeight:1.6}}>Enter your Enterprise ID and phone number. We'll text you a secure verification code.</p>
-          
+        <div className="form-container animate-fade">
+          <h2 style={{ fontSize: 30, marginBottom: 10 }}>Sign in to your account</h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: 32, fontSize: 15.5 }}>We'll text a secure verification code to your registered phone.</p>
+          {authErr && <div className="card card-pad-sm" style={{ background: 'var(--danger-bg)', border: 'none', marginBottom: 20, display: 'flex', gap: 10, color: 'var(--danger)', alignItems: 'center', fontSize: 14, fontWeight: 600 }}><AlertCircle size={18} /> {authErr}</div>}
           <div className="form-group">
-            <label className="form-label">Enterprise Invite ID</label>
-            <input className="form-input" placeholder="e.g. ABC123" value={inviteId} onChange={e=>setInviteId(e.target.value)} />
+            <label className="form-label">Enterprise Invite Code</label>
+            <input className="form-input" placeholder="e.g. ABC123" value={inviteId} onChange={(e) => setInviteId(e.target.value.toUpperCase())} />
           </div>
-          <div className="form-group" style={{marginBottom: 40}}>
+          <div className="form-group" style={{ marginBottom: 28 }}>
             <label className="form-label">Mobile Phone Number</label>
-            <input className="form-input" type="tel" placeholder="+1 (555) 000-0000" value={phone} onChange={e=>setPhone(e.target.value)} />
+            <div style={{ position: 'relative' }}>
+              <span style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', fontWeight: 600, color: 'var(--text-secondary)', fontSize: 15 }}>🇺🇸 +1</span>
+              <input className="form-input" type="tel" style={{ paddingLeft: 64 }} placeholder="(555) 000-0000" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </div>
           </div>
-
-          <button className="btn btn-primary btn-full" onClick={() => setScreen('otp')} style={{padding: 20, fontSize: 16, marginBottom: 16}}>Send Verification Code <ArrowRight size={18}/></button>
-          <button className="btn btn-secondary btn-full" style={{padding: 16, fontSize: 15}} onClick={()=>alert('Opening support chat...')}><HelpCircle size={16}/> Need Help?</button>
+          <button className="btn btn-primary btn-full btn-lg" onClick={sendCode} style={{ marginBottom: 14 }}>Send verification code <ArrowRight size={18} /></button>
+          <button className="btn btn-ghost btn-full" onClick={() => flash('Opening support…')}><HelpCircle size={16} /> Need help signing in?</button>
+          <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', textAlign: 'center', marginTop: 28, lineHeight: 1.6 }}>By continuing you agree to Vizehelp's Terms of Service & Privacy Policy and to receive SMS verification messages.</p>
         </div>
       </div>
     </div>
   );
 
+  // =====================================================
+  // SCREEN: OTP (US-003, US-004)
+  // =====================================================
   if (screen === 'otp') return (
     <div className="split-layout animate-fade">
-      <SimDock />
+      {simDock}
       <div className="split-left">
-        <div><div style={{fontSize:24, fontWeight:800, letterSpacing:-1}}>Vizehelp</div></div>
+        <Logo light />
         <div>
-          <h1 className="hero-title">Verify Identity.</h1>
-          <p className="hero-subtitle">We've sent a 4-digit security code<br/>to your registered device.</p>
+          <h1 className="hero-title">Verify it's<br />really you.</h1>
+          <p className="hero-subtitle">A one-time 4-digit code keeps your enterprise account and earnings secure.</p>
         </div>
-        <div style={{color:'rgba(255,255,255,0.5)', fontSize: 13}}>© 2026 Vizehelp Inc.</div>
+        <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13 }}>© 2026 Vizehelp Inc.</div>
       </div>
       <div className="split-right">
-        <div className="form-container">
-          <div style={{width:64, height:64, borderRadius:16, background:'var(--brand-blue-light)', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:32, color:'var(--brand-blue)'}}><Shield size={32}/></div>
-          <h2 style={{fontSize: 32, marginBottom: 16}}>Enter Code</h2>
-          <p style={{color:'var(--text-secondary)', marginBottom: 40, fontSize: 16}}>A verification code has been sent to +1 {phone || '(555) 000-0000'}.</p>
-          
-          <div className="form-group" style={{marginBottom: 40}}>
-            <input className="form-input" placeholder="0  0  0  0" style={{fontSize: 32, letterSpacing: 24, textAlign:'center', fontWeight: 700, padding: '24px 0'}} value={otp} onChange={e=>setOtp(e.target.value)} maxLength={4} />
-            <div style={{display:'flex', justifyContent:'space-between', marginTop: 16, fontSize: 14}}>
-              <span style={{color:'var(--text-tertiary)'}}>Code expires in 05:00</span>
-              <span style={{color:'var(--brand-blue)', fontWeight:600, cursor:'pointer'}} onClick={()=>alert('Resent!')}>Resend Code</span>
+        <div className="form-container animate-fade">
+          <div style={{ width: 60, height: 60, borderRadius: 16, background: 'var(--grad)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 26, color: '#fff', boxShadow: 'var(--shadow-brand)' }}><Lock size={28} /></div>
+          <h2 style={{ fontSize: 30, marginBottom: 10 }}>Enter your code</h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: 30, fontSize: 15.5 }}>Sent to <b style={{ color: 'var(--text-primary)' }}>+1 {phone || '(555) 000-0000'}</b> for <b style={{ color: 'var(--text-primary)' }}>{inviteId}</b>.</p>
+          <div className="form-group">
+            <input className="form-input input-pin" placeholder="0000" maxLength={4} inputMode="numeric" value={otp} onChange={(e) => { setOtp(e.target.value.replace(/\D/g, '')); setOtpErr(''); }} style={{ borderColor: otpErr ? 'var(--danger)' : undefined }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14, fontSize: 13.5 }}>
+              <span style={{ color: otpErr ? 'var(--danger)' : 'var(--text-tertiary)', fontWeight: otpErr ? 600 : 400 }}>{otpErr || `Code expires in ${mmss(otpTimer)}`}</span>
+              <span style={{ color: otpTimer === 0 ? 'var(--brand)' : 'var(--text-tertiary)', fontWeight: 600, cursor: otpTimer === 0 ? 'pointer' : 'default' }} onClick={() => { if (otpTimer === 0) { setOtpTimer(300); flash('New code sent'); } }}>Resend code</span>
             </div>
           </div>
-
-          <button className="btn btn-primary btn-full" onClick={verifyOtp} style={{padding: 20, fontSize: 16, marginBottom: 16}}>Verify & Continue</button>
-          <button className="btn btn-outline btn-full" onClick={() => setScreen('login')} style={{padding: 16, fontSize: 15}}>Change Phone Number</button>
+          <button className="btn btn-primary btn-full btn-lg" onClick={verifyOtp} style={{ margin: '14px 0' }}>Verify & continue</button>
+          <button className="btn btn-outline btn-full" onClick={() => setScreen('login')}><ChevronLeft size={16} /> Change phone number</button>
+          <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', textAlign: 'center', marginTop: 22 }}>Demo tip: any 4 digits work. Pick a status in the console below.</p>
         </div>
       </div>
     </div>
   );
 
-  // ─────────────────────────────────────────
-  // SCREEN: STATUS SCREENS
-  // ─────────────────────────────────────────
-  if (['suspended', 'rejection', 'pending'].includes(screen)) {
-    const isWarn = screen === 'rejection' || screen === 'pending';
-    const isErr = screen === 'suspended';
+  // =====================================================
+  // SCREEN: STATUS (pending / rejection / suspended) — US-013/014/015
+  // =====================================================
+  if (['pending', 'rejection', 'suspended'].includes(screen)) {
+    const cfg = {
+      pending: { ic: <Clock size={42} />, tone: 'var(--warning)', toneBg: 'var(--warning-bg)', title: 'Application under review', text: 'Your profile has been submitted to ABC Home Services. Most applications are reviewed within 24–48 hours. We\'ll notify you the moment a decision is made.' },
+      rejection: { ic: <AlertCircle size={42} />, tone: 'var(--brand)', toneBg: 'var(--brand-light)', title: 'Action required', text: 'Your application was reviewed and one section needs a correction. Update the requested item and resubmit for approval.' },
+      suspended: { ic: <Lock size={42} />, tone: 'var(--danger)', toneBg: 'var(--danger-bg)', title: 'Account suspended', text: 'Your Buddy account is temporarily suspended. You can\'t access the dashboard or accept jobs until it is reactivated by your enterprise.' },
+    }[screen];
     return (
-      <div className="split-layout animate-fade" style={{background:'var(--bg-app)'}}>
-        <SimDock />
-        <div style={{margin:'auto', width:'100%', maxWidth: 640, background:'var(--bg-surface)', padding: 64, borderRadius:'var(--radius-xl)', boxShadow:'var(--shadow-lg)', textAlign:'center', border:'1px solid var(--border-light)'}}>
-          <div style={{width:96, height:96, borderRadius:'50%', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 32px', background: isErr ? 'var(--status-danger-bg)' : 'var(--status-warning-bg)', color: isErr ? 'var(--status-danger)' : 'var(--status-warning)'}}>
-            {screen === 'pending' ? <Clock size={48}/> : <AlertCircle size={48}/>}
-          </div>
-          <h1 style={{fontSize: 36, marginBottom: 16}}>
-            {screen==='suspended' ? 'Account Suspended' : screen==='rejection' ? 'Action Required' : 'Profile Under Review'}
-          </h1>
-          <p style={{fontSize: 16, color:'var(--text-secondary)', lineHeight: 1.6, marginBottom: 40}}>
-            {screen==='suspended' && "Your Buddy account has been temporarily suspended. You cannot access the dashboard or accept job assignments at this time."}
-            {screen==='rejection' && "Your application was reviewed and flagged for a correction. Please update the requested section and resubmit."}
-            {screen==='pending' && "Your application has been submitted. The enterprise admin is reviewing your credentials. You'll be notified once approved."}
-          </p>
-          
-          {screen==='rejection' && (
-            <div className="card" style={{background:'var(--bg-app)', borderLeft:'4px solid var(--status-warning)', textAlign:'left', marginBottom: 40}}>
-              <div style={{fontSize:12, fontWeight:700, textTransform:'uppercase', color:'var(--status-warning)', marginBottom:8, letterSpacing:1}}>Admin Comment — Identity Documents</div>
-              <p style={{fontSize:15, lineHeight:1.6}}>"Your Driver's License image is unclear. Please re-upload a clear, well-lit front and back image."</p>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'var(--bg-app)' }} className="animate-fade">
+        {simDock}
+        <div className="card" style={{ maxWidth: 600, width: '100%', padding: 48, textAlign: 'center', boxShadow: 'var(--shadow-lg)' }}>
+          <Logo />
+          <div style={{ width: 92, height: 92, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '36px auto 24px', background: cfg.toneBg, color: cfg.tone }}>{cfg.ic}</div>
+          <h1 style={{ fontSize: 30, marginBottom: 14 }}>{cfg.title}</h1>
+          <p style={{ fontSize: 15.5, color: 'var(--text-secondary)', lineHeight: 1.65, marginBottom: 28, maxWidth: 460, marginInline: 'auto' }}>{cfg.text}</p>
+
+          {screen === 'pending' && (
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginBottom: 30, flexWrap: 'wrap' }}>
+              {['Submitted', 'In review', 'Decision'].map((s, i) => (
+                <span key={s} className={`badge ${i === 1 ? 'badge-warning' : i === 0 ? 'badge-success' : 'badge-neutral'}`} style={{ padding: '7px 14px' }}>{i === 0 && <Check size={12} />}{i === 1 && <Clock size={12} />}{s}</span>
+              ))}
             </div>
           )}
-          
-          {screen==='suspended' && (
-            <div className="card" style={{background:'var(--bg-app)', borderLeft:'4px solid var(--status-danger)', textAlign:'left', marginBottom: 40}}>
-              <div style={{fontSize:12, fontWeight:700, textTransform:'uppercase', color:'var(--status-danger)', marginBottom:8, letterSpacing:1}}>Reason for Suspension</div>
-              <p style={{fontSize:15, lineHeight:1.6}}>Expired driver's license documentation detected during routine compliance audit. Please contact admin.</p>
+          {screen === 'rejection' && (
+            <div className="card" style={{ background: 'var(--bg-surface-2)', borderLeft: '4px solid var(--brand)', textAlign: 'left', marginBottom: 28 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--brand)', marginBottom: 8, letterSpacing: 1 }}>Admin note · Identity Documents</div>
+              <p style={{ fontSize: 14.5, lineHeight: 1.6 }}>"Your driver's license image is blurry. Please re-upload a clear, well-lit photo of the front and back."</p>
+            </div>
+          )}
+          {screen === 'suspended' && (
+            <div className="card" style={{ background: 'var(--bg-surface-2)', borderLeft: '4px solid var(--danger)', textAlign: 'left', marginBottom: 28 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', color: 'var(--danger)', marginBottom: 8, letterSpacing: 1 }}>Reason for suspension</div>
+              <p style={{ fontSize: 14.5, lineHeight: 1.6 }}>Expired driver's license detected during a routine compliance audit. Contact your enterprise admin to reactivate.</p>
             </div>
           )}
 
           <div className="grid-2">
-            {screen==='rejection' ? (
-              <button className="btn btn-primary btn-full" onClick={()=>{setStep('identity');setScreen('onboarding');}}>Re-upload Docs</button>
-            ) : screen==='pending' ? (
-              <button className="btn btn-primary btn-full" onClick={()=>{setScreen('dashboard');setOnline(true);}}>Preview Dashboard</button>
+            {screen === 'rejection' ? (
+              <button className="btn btn-primary btn-full" onClick={() => { setStep('identity'); setScreen('onboarding'); }}><Upload size={16} /> Re-upload documents</button>
+            ) : screen === 'pending' ? (
+              <button className="btn btn-primary btn-full" onClick={() => { setSimStatus('approved'); setScreen('dashboard'); }}><Eye size={16} /> Preview dashboard</button>
             ) : (
-              <button className="btn btn-primary btn-full" onClick={()=>alert('Opening chat')}>Contact Support</button>
+              <button className="btn btn-primary btn-full" onClick={() => flash('Connecting to support…')}><Headphones size={16} /> Contact support</button>
             )}
-            <button className="btn btn-outline btn-full" onClick={()=>setScreen('login')}>Logout</button>
+            <button className="btn btn-outline btn-full" onClick={goLogout}><LogOut size={16} /> Log out</button>
           </div>
         </div>
+        {toastEl}
       </div>
     );
   }
 
-  // ─────────────────────────────────────────
-  // SCREEN: ONBOARDING (11 STEPS)
-  // ─────────────────────────────────────────
+  // =====================================================
+  // SCREEN: ONBOARDING (US-005 → US-012)
+  // =====================================================
   if (screen === 'onboarding') {
-    const idx = OB_IDS.indexOf(step);
-    const pct = Math.round((idx / (OB_IDS.length - 1)) * 100);
-
-    return (
-      <div className="split-layout animate-fade" style={{background:'var(--bg-app)'}}>
-        <SimDock />
-        {/* Left Step Navigation */}
-        <div style={{width: 340, background:'var(--bg-surface)', borderRight:'1px solid var(--border-light)', display:'flex', flexDirection:'column', height:'100vh', position:'sticky', top:0, padding: 40}}>
-          <div style={{fontSize:20, fontWeight:700, marginBottom: 48, display:'flex', alignItems:'center', gap:12}}>
-            <div style={{width:32, height:32, borderRadius:8, background:'var(--text-primary)', color:'white', display:'flex', alignItems:'center', justifyContent:'center'}}>V</div>
-            Buddy Onboarding
-          </div>
-          <div style={{flex: 1, display:'flex', flexDirection:'column', gap: 8, overflowY:'auto'}}>
-            {OB_STEPS.map((s, i) => {
-              const isPast = i < idx;
-              const isCurr = i === idx;
-              return (
-                <div key={s.id} style={{display:'flex', alignItems:'center', gap: 16, padding: '12px', borderRadius: 'var(--radius-md)', background: isCurr ? 'var(--bg-app)' : 'transparent', opacity: isPast ? 0.6 : 1}}>
-                  <div style={{width:28, height:28, borderRadius:'50%', border: `2px solid ${isPast ? 'var(--status-success)' : isCurr ? 'var(--brand-blue)' : 'var(--border-medium)'}`, background: isPast ? 'var(--status-success)' : isCurr ? 'var(--brand-blue)' : 'transparent', color: isPast || isCurr ? 'white' : 'var(--text-tertiary)', display:'flex', alignItems:'center', justifyContent:'center', fontSize: 12, fontWeight: 700}}>
-                    {isPast ? <Check size={14}/> : (i+1)}
-                  </div>
-                  <div>
-                    <div style={{fontSize: 14, fontWeight: isCurr ? 700 : 500, color: isCurr ? 'var(--brand-blue)' : 'var(--text-primary)'}}>{s.label}</div>
-                    <div style={{fontSize: 12, color:'var(--text-secondary)'}}>{s.sub}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div style={{marginTop: 40}}>
-            <div style={{display:'flex', justifyContent:'space-between', fontSize: 13, fontWeight:600, color:'var(--text-secondary)', marginBottom: 12}}><span>Overall Progress</span><span>{pct}%</span></div>
-            <div style={{height: 6, background:'var(--bg-input)', borderRadius: 3, overflow:'hidden'}}>
-              <div style={{height:'100%', width:`${pct}%`, background:'var(--brand-blue)', transition:'var(--transition)'}}/>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Content Area */}
-        <div style={{flex: 1, padding: 64, overflowY:'auto', paddingBottom: 120}}>
-          <div style={{maxWidth: 800, margin:'0 auto'}}>
-            
-            {step === 'terms' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Terms & Consent</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Review and acknowledge the legal agreements required to operate on the Vizehelp platform.</p>
-                
-                <div className="card" style={{background:'var(--brand-blue-light)', border:'none', marginBottom: 32}}>
-                  <p style={{color:'var(--brand-blue)', fontSize: 15, fontWeight: 500}}>By continuing, you authorize background screening, compliance mapping, GPS telemetry during active assignments, and digital consent processes under applicable US law.</p>
-                </div>
-
-                <div className="grid-2" style={{marginBottom: 48}}>
-                  {['Terms of Service','Privacy Policy','Non-Disclosure Agreement','E-Signature Authorization'].map(t => (
-                    <div key={t} className="card" style={{display:'flex', gap:16, cursor:'pointer', border:'1px solid var(--brand-blue)'}}>
-                      <div style={{width:24, height:24, borderRadius:6, background:'var(--brand-blue)', color:'white', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0}}><Check size={14}/></div>
-                      <div>
-                        <div style={{fontWeight:600, fontSize:15, marginBottom:4}}>{t}</div>
-                        <p style={{fontSize:13, color:'var(--text-secondary)'}}>Acknowledged and agreed.</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-primary" style={{padding:'16px 40px'}} onClick={() => nextStep('terms')}>Accept All & Continue <ArrowRight size={18}/></button>
-                  <button className="btn btn-outline" style={{padding:'16px 32px'}} onClick={() => setScreen('login')}>Cancel</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'profile' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Basic Profile</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Enter your personal details exactly as they appear on your government documents.</p>
-                
-                <div style={{display:'flex', gap: 40, marginBottom: 32}}>
-                  <div style={{textAlign:'center'}}>
-                    <div style={{width:120, height:120, borderRadius:'50%', background:'var(--bg-app)', border:'2px dashed var(--border-medium)', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', color:'var(--text-tertiary)', marginBottom: 12, cursor:'pointer'}}>
-                      <Camera size={32}/>
-                    </div>
-                    <div style={{fontSize:13, fontWeight:600}}>Upload Photo</div>
-                  </div>
-                  <div style={{flex: 1}} className="grid-2">
-                    <div className="form-group"><label className="form-label">First Name</label><input className="form-input" value={pf.firstName} onChange={e=>setPf({...pf,firstName:e.target.value})}/></div>
-                    <div className="form-group"><label className="form-label">Last Name</label><input className="form-input" value={pf.lastName} onChange={e=>setPf({...pf,lastName:e.target.value})}/></div>
-                    <div className="form-group" style={{gridColumn:'span 2'}}><label className="form-label">Email Address</label><input className="form-input" value={pf.email} onChange={e=>setPf({...pf,email:e.target.value})}/></div>
-                    <div className="form-group"><label className="form-label">Date of Birth</label><input className="form-input" type="date" value={pf.dob} onChange={e=>setPf({...pf,dob:e.target.value})}/></div>
-                    <div className="form-group"><label className="form-label">Language</label><select className="form-input" value={pf.lang} onChange={e=>setPf({...pf,lang:e.target.value})}><option>English</option><option>Spanish</option></select></div>
-                  </div>
-                </div>
-
-                <div style={{display:'flex', gap: 16, marginTop: 32}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('profile')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('profile')}>Save Profile & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'address' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>USA Address</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Your service dispatch radius is based on this location.</p>
-                <div className="grid-2" style={{marginBottom: 32}}>
-                  <div className="form-group" style={{gridColumn:'span 2'}}><label className="form-label">Street Address</label><input className="form-input" value={af.street} onChange={e=>setAf({...af,street:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">Apartment / Unit</label><input className="form-input" value={af.apt} onChange={e=>setAf({...af,apt:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">City</label><input className="form-input" value={af.city} onChange={e=>setAf({...af,city:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">State</label><input className="form-input" value={af.state} onChange={e=>setAf({...af,state:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">ZIP Code</label><input className="form-input" value={af.zip} onChange={e=>setAf({...af,zip:e.target.value})}/></div>
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('address')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('address')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'identity' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Identity Documents</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Upload your government-issued ID to verify your identity.</p>
-                <div className="form-group" style={{marginBottom: 32}}>
-                  <label className="form-label">Document Type</label>
-                  <select className="form-input" value={idf.type} onChange={e=>setIdf({...idf,type:e.target.value})}>
-                    <option>Driver's License</option>
-                    <option>State ID</option>
-                    <option>US Passport</option>
-                  </select>
-                </div>
-                <div className="grid-2" style={{marginBottom: 32}}>
-                  <UB done={idf.front} label="Front of ID" onClick={()=>setIdf({...idf,front:true})}/>
-                  <UB done={idf.back} label="Back of ID" onClick={()=>setIdf({...idf,back:true})}/>
-                  <UB done={idf.selfie} label="Selfie Verification" onClick={()=>setIdf({...idf,selfie:true})}/>
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('identity')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('identity')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'background' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Background Check</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Provide consent for standard enterprise screening.</p>
-                <div className="card" style={{borderLeft:'4px solid var(--brand-blue)', marginBottom: 32}}>
-                  <label style={{display:'flex', gap: 16, cursor:'pointer'}}>
-                    <input type="checkbox" checked={bgOk} onChange={e=>setBgOk(e.target.checked)} style={{width:20,height:20,marginTop:2}}/>
-                    <div>
-                      <div style={{fontWeight:600, fontSize:16, marginBottom:4}}>FCRA Background Check Consent</div>
-                      <p style={{fontSize:14, color:'var(--text-secondary)'}}>I authorize ABC Home Services and Vizehelp to obtain consumer reports and/or investigative consumer reports regarding me in connection with my application to operate as an independent contractor on the platform.</p>
-                    </div>
-                  </label>
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('background')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('background')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'tax' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Tax Info (W-9)</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Complete your taxpayer identification details for 1099 processing.</p>
-                <div className="grid-2" style={{marginBottom: 32}}>
-                  <div className="form-group" style={{gridColumn:'span 2'}}><label className="form-label">Federal Tax Classification</label><select className="form-input" value={tf.class} onChange={e=>setTf({...tf,class:e.target.value})}><option>Individual / Sole Proprietor</option><option>LLC</option><option>C Corporation</option></select></div>
-                  <div className="form-group" style={{gridColumn:'span 2'}}><label className="form-label">Social Security Number (SSN) / EIN</label><input className="form-input" type="password" value={tf.tin} onChange={e=>setTf({...tf,tin:e.target.value})} placeholder="XXX-XX-XXXX"/></div>
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('tax')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('tax')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'payout' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Payout Details</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Enter your US bank account for direct deposit of earnings.</p>
-                <div className="grid-2" style={{marginBottom: 32}}>
-                  <div className="form-group" style={{gridColumn:'span 2'}}><label className="form-label">Account Holder Name</label><input className="form-input" value={payf.holder} onChange={e=>setPayf({...payf,holder:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">Routing Number</label><input className="form-input" value={payf.routing} onChange={e=>setPayf({...payf,routing:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">Account Number</label><input className="form-input" type="password" value={payf.account} onChange={e=>setPayf({...payf,account:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">Account Type</label><select className="form-input" value={payf.type} onChange={e=>setPayf({...payf,type:e.target.value})}><option>Checking</option><option>Savings</option></select></div>
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('payout')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('payout')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'emergency' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Emergency Contact</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Who should we contact in the event of an emergency during a job?</p>
-                <div className="grid-2" style={{marginBottom: 32}}>
-                  <div className="form-group"><label className="form-label">Contact Name</label><input className="form-input" value={emf.name} onChange={e=>setEmf({...emf,name:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">Relationship</label><input className="form-input" value={emf.rel} onChange={e=>setEmf({...emf,rel:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">Phone Number</label><input className="form-input" value={emf.phone} onChange={e=>setEmf({...emf,phone:e.target.value})}/></div>
-                  <div className="form-group"><label className="form-label">Alternate Phone (Optional)</label><input className="form-input" /></div>
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('emergency')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('emergency')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'availability' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Availability</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Set your typical working hours.</p>
-                <div className="card" style={{marginBottom: 32}}>
-                  <div className="form-group"><label className="form-label">Standard Working Hours</label>
-                    <div style={{display:'flex', gap: 16, alignItems:'center'}}>
-                      <input className="form-input" type="time" value={avf.start} onChange={e=>setAvf({...avf,start:e.target.value})}/>
-                      <span>to</span>
-                      <input className="form-input" type="time" value={avf.end} onChange={e=>setAvf({...avf,end:e.target.value})}/>
-                    </div>
-                  </div>
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('availability')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('availability')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'services' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Assigned Services</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>Review the services your enterprise has approved you to perform.</p>
-                <div className="grid-2" style={{marginBottom: 32}}>
-                  {[
-                    {id:'ev', label:'EV Charging', desc:'Mobile level-2 charging.'},
-                    {id:'clean', label:'Home Cleaning', desc:'Standard residential cleaning.'},
-                    {id:'parking', label:'Parking Assist', desc:'Valet and event parking.'}
-                  ].map(s=>(
-                    <div key={s.id} className="card" style={{border: svcs.includes(s.id)?'2px solid var(--brand-blue)':'1px solid var(--border-medium)', cursor:'pointer'}} onClick={()=>{
-                      if(svcs.includes(s.id)) setSvcs(svcs.filter(x=>x!==s.id)); else setSvcs([...svcs, s.id]);
-                    }}>
-                      <div style={{display:'flex', justifyContent:'space-between'}}>
-                        <div style={{fontWeight:600, fontSize:16, marginBottom:4}}>{s.label}</div>
-                        {svcs.includes(s.id) && <CheckCircle size={20} style={{color:'var(--brand-blue)'}}/>}
-                      </div>
-                      <p style={{fontSize:14, color:'var(--text-secondary)'}}>{s.desc}</p>
-                    </div>
-                  ))}
-                </div>
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('services')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => nextStep('services')}>Save & Continue</button>
-                </div>
-              </div>
-            )}
-
-            {step === 'review' && (
-              <div className="animate-fade">
-                <h1 className="hero-title" style={{fontSize: 40, marginBottom: 16}}>Review & Submit 🎉</h1>
-                <p className="hero-subtitle" style={{marginBottom: 48}}>All required sections have been completed. Please review your details before submitting to ABC Home Services.</p>
-
-                <div className="grid-2" style={{marginBottom: 48}}>
-                  {OB_STEPS.slice(0, 10).map(s => (
-                    <div key={s.id} className="card" style={{padding: 24, display:'flex', justifyContent:'space-between', alignItems:'center'}}>
-                      <div>
-                        <div style={{fontWeight:600, fontSize:16, marginBottom:4}}>{s.label}</div>
-                        <div style={{fontSize:13, color:'var(--text-secondary)'}}>Completed successfully</div>
-                      </div>
-                      <span className="badge badge-success"><Check size={12} style={{marginRight:4}}/> Verified</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="card" style={{background:'var(--status-success-bg)', border:'none', marginBottom: 32}}>
-                  <div style={{display:'flex', gap: 16, alignItems:'center', color:'var(--status-success)'}}>
-                    <CheckCircle size={24}/>
-                    <div style={{fontWeight: 500}}>Upon submission, your enterprise admin will review your profile within 24–48 hours.</div>
-                  </div>
-                </div>
-
-                <div style={{display:'flex', gap: 16}}>
-                  <button className="btn btn-secondary" onClick={() => prevStep('review')}><ChevronLeft size={18}/> Back</button>
-                  <button className="btn btn-primary" onClick={() => setScreen('pending')} style={{padding: '16px 40px', fontSize: 16}}>Submit Application</button>
-                </div>
-              </div>
-            )}
-
-          </div>
-        </div>
+    const navBtns = (
+      <div style={{ display: 'flex', gap: 12, marginTop: 36 }}>
+        <button className="btn btn-secondary" onClick={prevStep}><ChevronLeft size={18} /> Back</button>
+        <button className="btn btn-primary" onClick={nextStep}>Save & continue <ArrowRight size={16} /></button>
       </div>
     );
-  }
-
-  // ─────────────────────────────────────────
-  // SCREEN: DASHBOARD
-  // ─────────────────────────────────────────
-  if (screen === 'dashboard') {
     return (
-      <div className="app-layout animate-fade">
-        <SimDock />
-        <div className="sidebar">
-          <div className="sidebar-header">
-            <div style={{fontWeight: 800, fontSize: 20, letterSpacing: -0.5}}>Vizehelp Portal</div>
-          </div>
+      <div className="app-layout animate-fade" style={{ background: 'var(--bg-app)' }}>
+        {simDock}
+        {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} />}
+        <div className={`sidebar ${sidebarOpen ? 'open' : ''}`} style={{ width: 320 }}>
+          <div className="sidebar-header"><Logo light /></div>
           <div className="sidebar-content">
-            <div className="nav-section">Main</div>
-            <button className={`nav-item ${tab==='home'?'active':''}`} onClick={()=>setTab('home')}><Home size={18}/> Dashboard</button>
-            <button className={`nav-item ${tab==='jobs'?'active':''}`} onClick={()=>setTab('jobs')}><Briefcase size={18}/> Active Job {aJob && <span style={{width:8,height:8,background:'var(--status-danger)',borderRadius:4,marginLeft:'auto'}}/>}</button>
-            <button className={`nav-item ${tab==='available'?'active':''}`} onClick={()=>setTab('available')}><Search size={18}/> Available Jobs</button>
-            <button className={`nav-item ${tab==='earnings'?'active':''}`} onClick={()=>setTab('earnings')}><Wallet size={18}/> Earnings</button>
-            <button className={`nav-item ${tab==='history'?'active':''}`} onClick={()=>setTab('history')}><Clock size={18}/> Job History</button>
-            
-            <div className="nav-section">Account</div>
-            <button className={`nav-item ${tab==='profile'?'active':''}`} onClick={()=>setTab('profile')}><User size={18}/> My Profile</button>
-            <button className={`nav-item ${tab==='notifs'?'active':''}`} onClick={()=>setTab('notifs')}><Bell size={18}/> Notifications {unread>0 && <span className="badge badge-danger" style={{marginLeft:'auto'}}>{unread}</span>}</button>
-            <button className={`nav-item ${tab==='support'?'active':''}`} onClick={()=>setTab('support')}><HelpCircle size={18}/> Support</button>
+            <div className="nav-section">Application steps</div>
+            {OB_STEPS.map((s, i) => (
+              <div key={s.id} className={`step-rail ${i === idx ? 'curr' : ''}`} style={{ opacity: i > idx ? 0.55 : 1, cursor: i <= idx ? 'pointer' : 'default' }} onClick={() => { if (i <= idx) setStep(s.id); }}>
+                <div className={`step-num ${i < idx ? 'past' : i === idx ? 'curr' : ''}`}>{i < idx ? <Check size={14} /> : i + 1}</div>
+                <div><div style={{ fontSize: 14, fontWeight: i === idx ? 700 : 600, color: '#fff' }}>{s.label}</div><div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>{s.sub}</div></div>
+              </div>
+            ))}
           </div>
           <div className="sidebar-footer">
-            <div style={{display:'flex', alignItems:'center', gap: 12}}>
-              <div className="avatar">MJ</div>
-              <div style={{flex: 1}}>
-                <div style={{fontWeight: 600, fontSize: 14}}>{pf.firstName} {pf.lastName}</div>
-                <div style={{fontSize: 12, color:'var(--text-secondary)'}}>Approved Buddy</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 600, color: 'rgba(255,255,255,0.7)', marginBottom: 8 }}><span>Overall progress</span><span>{obPct}%</span></div>
+            <div className="progress-track" style={{ background: 'rgba(255,255,255,0.15)' }}><div className="progress-fill" style={{ width: `${obPct}%` }} /></div>
+          </div>
+        </div>
+
+        <div className="main-content">
+          <div className="topbar">
+            <button className="menu-btn icon-btn" onClick={() => setSidebarOpen(true)}><Menu size={18} /></button>
+            <div><div style={{ fontWeight: 700, fontSize: 15 }}>{ENTERPRISE.name}</div><div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Buddy onboarding · Step {idx + 1} of {OB_STEPS.length}</div></div>
+            <button className="btn btn-ghost btn-sm" onClick={goLogout}><LogOut size={15} /> Exit</button>
+          </div>
+          <div className="page-content">
+            <div style={{ maxWidth: 760, margin: '0 auto' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 8 }}>
+                <div style={{ width: 50, height: 50, borderRadius: 14, background: 'var(--brand-light)', color: 'var(--brand)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic name={OB_STEPS[idx].icon} size={24} /></div>
+                <span className="badge badge-blue">Step {idx + 1} / {OB_STEPS.length}</span>
               </div>
-              <button style={{color:'var(--text-secondary)', cursor:'pointer'}} onClick={()=>setScreen('login')}><LogOut size={18}/></button>
+
+              {/* TERMS & CONSENT (US-008) */}
+              {step === 'terms' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Terms & consent</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Review and acknowledge the agreements required to operate on the Vizehelp platform.</p>
+                  <div className="card card-pad-sm" style={{ background: 'var(--grad-soft)', border: 'none', marginBottom: 24 }}>
+                    <p style={{ color: 'var(--brand-strong)', fontSize: 14.5, fontWeight: 600, lineHeight: 1.6 }}>By continuing you authorize background screening, GPS telemetry during active jobs, and electronic consent under applicable US law.</p>
+                  </div>
+                  <div className="grid-2" style={{ marginBottom: 8 }}>
+                    {[['tos', 'Terms of Service'], ['privacy', 'Privacy Policy'], ['nda', 'Non-Disclosure Agreement'], ['esign', 'E-Signature Authorization']].map(([k, t]) => (
+                      <label key={k} className={`tile ${consents[k] ? 'selected' : ''}`} style={{ display: 'flex', gap: 13, alignItems: 'flex-start' }}>
+                        <input type="checkbox" checked={consents[k]} onChange={(e) => setConsents({ ...consents, [k]: e.target.checked })} style={{ width: 18, height: 18, marginTop: 2, accentColor: 'var(--brand)' }} />
+                        <div><div style={{ fontWeight: 700, fontSize: 14.5 }}>{t}</div><p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Read & acknowledge</p></div>
+                      </label>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 12, marginTop: 32 }}>
+                    <button className="btn btn-outline" onClick={() => setScreen('login')}>Cancel</button>
+                    <button className="btn btn-primary" disabled={!Object.values(consents).every(Boolean)} onClick={nextStep}>Accept all & continue <ArrowRight size={16} /></button>
+                  </div>
+                </div>
+              )}
+
+              {/* PROFILE (US-005) */}
+              {step === 'profile' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Basic profile</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Enter your details exactly as they appear on your government ID.</p>
+                  <div style={{ display: 'flex', gap: 28, alignItems: 'center', marginBottom: 24 }}>
+                    <div style={{ textAlign: 'center' }}>
+                      <div style={{ width: 104, height: 104, borderRadius: '50%', background: 'var(--grad-soft)', border: '2px dashed var(--brand)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)', cursor: 'pointer' }}><Camera size={28} /></div>
+                      <div style={{ fontSize: 12.5, fontWeight: 600, marginTop: 8 }}>Add photo</div>
+                    </div>
+                    <div style={{ flex: 1 }} className="grid-2">
+                      <div className="form-group" style={{ marginBottom: 0 }}><label className="form-label">First name</label><input className="form-input" value={pf.firstName} onChange={(e) => setPf({ ...pf, firstName: e.target.value })} /></div>
+                      <div className="form-group" style={{ marginBottom: 0 }}><label className="form-label">Last name</label><input className="form-input" value={pf.lastName} onChange={(e) => setPf({ ...pf, lastName: e.target.value })} /></div>
+                    </div>
+                  </div>
+                  <div className="grid-2">
+                    <div className="form-group span-2"><label className="form-label">Email address</label><input className="form-input" value={pf.email} onChange={(e) => setPf({ ...pf, email: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Date of birth</label><input className="form-input" type="date" value={pf.dob} onChange={(e) => setPf({ ...pf, dob: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Preferred language</label><select className="form-input" value={pf.lang} onChange={(e) => setPf({ ...pf, lang: e.target.value })}><option>English</option><option>Spanish</option><option>Vietnamese</option></select></div>
+                  </div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* ADDRESS (US-005) */}
+              {step === 'address' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>USA address</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Your dispatch radius is calculated from this location.</p>
+                  <div className="grid-2">
+                    <div className="form-group span-2"><label className="form-label">Street address</label><input className="form-input" value={af.street} onChange={(e) => setAf({ ...af, street: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Apartment / unit</label><input className="form-input" value={af.apt} onChange={(e) => setAf({ ...af, apt: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">City</label><input className="form-input" value={af.city} onChange={(e) => setAf({ ...af, city: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">State</label><input className="form-input" value={af.state} onChange={(e) => setAf({ ...af, state: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">ZIP code</label><input className="form-input" value={af.zip} onChange={(e) => setAf({ ...af, zip: e.target.value })} /></div>
+                    <div className="form-group span-2"><label className="form-label">Service radius — {af.miles} miles</label><input type="range" min="5" max="50" value={af.miles} onChange={(e) => setAf({ ...af, miles: e.target.value })} style={{ width: '100%', accentColor: 'var(--brand)' }} /></div>
+                  </div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* IDENTITY (US-007) */}
+              {step === 'identity' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Identity documents</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Upload a government-issued ID to verify your identity.</p>
+                  <div className="form-group"><label className="form-label">Document type</label><select className="form-input" value={idf.type} onChange={(e) => setIdf({ ...idf, type: e.target.value })}><option>Driver's License</option><option>State ID</option><option>US Passport</option></select></div>
+                  <div className="grid-3" style={{ marginBottom: 8 }}>
+                    <UploadTile done={idf.front} label="Front of ID" sub="JPG/PNG" onClick={() => setIdf({ ...idf, front: true })} />
+                    <UploadTile done={idf.back} label="Back of ID" sub="JPG/PNG" onClick={() => setIdf({ ...idf, back: true })} />
+                    <UploadTile done={idf.selfie} label="Selfie check" sub="Liveness" onClick={() => setIdf({ ...idf, selfie: true })} />
+                  </div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* BACKGROUND (US-008) */}
+              {step === 'background' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Background check</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Provide consent for standard enterprise screening (FCRA).</p>
+                  <label className="card" style={{ display: 'flex', gap: 16, cursor: 'pointer', borderLeft: '4px solid var(--brand)' }}>
+                    <input type="checkbox" checked={bgOk} onChange={(e) => setBgOk(e.target.checked)} style={{ width: 20, height: 20, marginTop: 2, accentColor: 'var(--brand)' }} />
+                    <div><div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>FCRA Background Check Consent</div><p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>I authorize {ENTERPRISE.name} and Vizehelp to obtain consumer reports and/or investigative consumer reports about me in connection with my application to operate as an independent contractor.</p></div>
+                  </label>
+                  <div style={{ display: 'flex', gap: 12, marginTop: 32 }}>
+                    <button className="btn btn-secondary" onClick={prevStep}><ChevronLeft size={18} /> Back</button>
+                    <button className="btn btn-primary" disabled={!bgOk} onClick={nextStep}>Authorize & continue <ArrowRight size={16} /></button>
+                  </div>
+                </div>
+              )}
+
+              {/* TRAINING (US-010) — NEW */}
+              {step === 'training' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Required training</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 24 }}>Complete these modules to become eligible for your assigned services.</p>
+                  {(() => { const done = Object.values(training).filter(Boolean).length; const pct = Math.round((done / TRAINING.length) * 100); return (
+                    <div className="card card-pad-sm" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 16 }}>
+                      <div style={{ flex: 1 }}><div style={{ fontWeight: 700, marginBottom: 8 }}>{done} of {TRAINING.length} modules complete</div><div className="progress-track"><div className="progress-fill" style={{ width: `${pct}%` }} /></div></div>
+                      <span className="badge badge-blue" style={{ fontSize: 14, padding: '8px 14px' }}>{pct}%</span>
+                    </div>
+                  ); })()}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {TRAINING.map((t) => (
+                      <div key={t.id} className="card card-pad-sm" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                        <div style={{ width: 46, height: 46, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: training[t.id] ? 'var(--success-bg)' : 'var(--brand-light)', color: training[t.id] ? 'var(--success)' : 'var(--brand)' }}>{training[t.id] ? <Check size={22} /> : <PlayCircle size={22} />}</div>
+                        <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: 15 }}>{t.title}</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t.desc} · {t.mins} min</div></div>
+                        {training[t.id] ? <span className="badge badge-success"><Check size={12} /> Done</span> : <button className="btn btn-outline btn-sm" onClick={() => setTraining({ ...training, [t.id]: true })}>Start</button>}
+                      </div>
+                    ))}
+                  </div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* TAX (US-011) */}
+              {step === 'tax' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Tax information (W-9)</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Provide your taxpayer details for annual 1099 processing.</p>
+                  <div className="grid-2">
+                    <div className="form-group span-2"><label className="form-label">Federal tax classification</label><select className="form-input" value={tf.cls} onChange={(e) => setTf({ ...tf, cls: e.target.value })}><option>Individual / Sole Proprietor</option><option>Single-member LLC</option><option>C Corporation</option><option>S Corporation</option></select></div>
+                    <div className="form-group span-2"><label className="form-label">SSN / EIN</label><input className="form-input" type="password" value={tf.tin} onChange={(e) => setTf({ ...tf, tin: e.target.value })} placeholder="XXX-XX-XXXX" /></div>
+                  </div>
+                  <label style={{ display: 'flex', gap: 12, alignItems: 'center', fontSize: 14, color: 'var(--text-secondary)', marginBottom: 8 }}><input type="checkbox" checked={tf.certify} onChange={(e) => setTf({ ...tf, certify: e.target.checked })} style={{ width: 18, height: 18, accentColor: 'var(--brand)' }} /> I certify the information above is correct under penalty of perjury.</label>
+                  <div style={{ display: 'flex', gap: 12, marginTop: 28 }}>
+                    <button className="btn btn-secondary" onClick={prevStep}><ChevronLeft size={18} /> Back</button>
+                    <button className="btn btn-primary" disabled={!tf.certify} onClick={nextStep}>Save & continue <ArrowRight size={16} /></button>
+                  </div>
+                </div>
+              )}
+
+              {/* PAYOUT (US-011) */}
+              {step === 'payout' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Payout setup</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Link your US bank account for direct deposit of earnings in USD.</p>
+                  <div className="grid-2">
+                    <div className="form-group span-2"><label className="form-label">Account holder name</label><input className="form-input" value={payf.holder} onChange={(e) => setPayf({ ...payf, holder: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Routing number</label><input className="form-input" value={payf.routing} onChange={(e) => setPayf({ ...payf, routing: e.target.value })} placeholder="9 digits" /></div>
+                    <div className="form-group"><label className="form-label">Account number</label><input className="form-input" type="password" value={payf.account} onChange={(e) => setPayf({ ...payf, account: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Account type</label><select className="form-input" value={payf.type} onChange={(e) => setPayf({ ...payf, type: e.target.value })}><option>Checking</option><option>Savings</option></select></div>
+                    <div className="form-group"><label className="form-label">Bank</label><input className="form-input" value={payf.bank} onChange={(e) => setPayf({ ...payf, bank: e.target.value })} /></div>
+                  </div>
+                  <div className="card card-pad-sm" style={{ background: 'var(--sky-soft)', border: 'none', display: 'flex', gap: 10, alignItems: 'center', color: 'var(--sky)', fontSize: 13.5, fontWeight: 600 }}><Lock size={16} /> Bank details are encrypted and never shared with customers.</div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* EMERGENCY (US-006) */}
+              {step === 'emergency' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Emergency contact</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Who should we reach during a safety-related situation on a job?</p>
+                  <div className="grid-2">
+                    <div className="form-group"><label className="form-label">Contact name</label><input className="form-input" value={emf.name} onChange={(e) => setEmf({ ...emf, name: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Relationship</label><input className="form-input" value={emf.rel} onChange={(e) => setEmf({ ...emf, rel: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Phone number</label><input className="form-input" value={emf.phone} onChange={(e) => setEmf({ ...emf, phone: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">Alternate phone (optional)</label><input className="form-input" placeholder="(555) 000-0000" /></div>
+                  </div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* AVAILABILITY (US-019) */}
+              {step === 'availability' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Availability</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Set the days and hours you're open to receiving scheduled jobs.</p>
+                  <div className="form-group"><label className="form-label">Working days</label>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{WEEK_DAYS.map((d) => (
+                      <div key={d} className={`pill pill-day ${avf.days.includes(d) ? 'active' : ''}`} onClick={() => setAvf({ ...avf, days: avf.days.includes(d) ? avf.days.filter((x) => x !== d) : [...avf.days, d] })}>{d[0]}</div>
+                    ))}</div>
+                  </div>
+                  <div className="grid-2">
+                    <div className="form-group"><label className="form-label">Start time</label><input className="form-input" type="time" value={avf.start} onChange={(e) => setAvf({ ...avf, start: e.target.value })} /></div>
+                    <div className="form-group"><label className="form-label">End time</label><input className="form-input" type="time" value={avf.end} onChange={(e) => setAvf({ ...avf, end: e.target.value })} /></div>
+                  </div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* SERVICES (US-009) */}
+              {step === 'services' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Service preferences</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Choose the enterprise-approved services you'd like to perform.</p>
+                  <div className="grid-2">
+                    {SERVICES.map((s) => (
+                      <div key={s.id} className={`tile ${svcs.includes(s.id) ? 'selected' : ''}`} onClick={() => setSvcs(svcs.includes(s.id) ? svcs.filter((x) => x !== s.id) : [...svcs, s.id])}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <div style={{ width: 42, height: 42, borderRadius: 11, background: 'var(--brand-light)', color: 'var(--brand)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Ic name={s.icon} size={20} /></div>
+                          {svcs.includes(s.id) && <CheckCircle size={20} style={{ color: 'var(--brand)' }} />}
+                        </div>
+                        <div style={{ fontWeight: 700, fontSize: 15 }}>{s.label}</div>
+                        <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 8px' }}>{s.desc}</p>
+                        <span className="badge badge-sky">{s.rate} / job</span>
+                      </div>
+                    ))}
+                  </div>
+                  {navBtns}
+                </div>
+              )}
+
+              {/* REVIEW (US-012) */}
+              {step === 'review' && (
+                <div className="animate-fade">
+                  <h1 style={{ fontSize: 34, margin: '12px 0 10px' }}>Review & submit 🎉</h1>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Everything's complete. Review your sections, then submit to {ENTERPRISE.name}.</p>
+                  <div className="grid-2" style={{ marginBottom: 24 }}>
+                    {OB_STEPS.slice(0, 11).map((s) => (
+                      <div key={s.id} className="card card-pad-sm" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }} onClick={() => setStep(s.id)}>
+                        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--brand-light)', color: 'var(--brand)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic name={s.icon} size={18} /></div><div style={{ fontWeight: 600, fontSize: 14.5 }}>{s.label}</div></div>
+                        <span className="badge badge-success"><Check size={12} /> Done</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="card" style={{ background: 'var(--success-bg)', border: 'none', display: 'flex', gap: 14, alignItems: 'center', color: 'var(--success)', marginBottom: 24 }}><CheckCircle size={24} /><div style={{ fontWeight: 600, fontSize: 14.5 }}>Your enterprise admin will review your application within 24–48 hours of submission.</div></div>
+                  <div style={{ display: 'flex', gap: 12 }}>
+                    <button className="btn btn-secondary" onClick={prevStep}><ChevronLeft size={18} /> Back</button>
+                    <button className="btn btn-primary btn-lg" onClick={() => setScreen('pending')}><Check size={18} /> Submit application</button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
-        
-        <div className="main-content">
-          <div className="topbar">
-            <div>
-              <h2 style={{fontSize: 18, fontWeight: 600}}>ABC Home Services</h2>
-              <div style={{fontSize: 12, color:'var(--text-secondary)'}}>Dallas, TX</div>
+        {toastEl}
+      </div>
+    );
+  }
+
+  // =====================================================
+  // DASHBOARD (approved) — US-016+
+  // =====================================================
+  const NAV = [
+    { sec: 'Main' },
+    { id: 'home', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
+    { id: 'available', label: 'Available Jobs', icon: <Search size={18} /> },
+    { id: 'active', label: 'Active Job', icon: <Briefcase size={18} />, dot: !!aJob },
+    { id: 'schedule', label: 'Availability', icon: <Calendar size={18} /> },
+    { sec: 'Earnings' },
+    { id: 'earnings', label: 'Earnings', icon: <Wallet size={18} /> },
+    { id: 'history', label: 'Job History', icon: <Clock size={18} /> },
+    { sec: 'Account' },
+    { id: 'profile', label: 'My Profile', icon: <User size={18} /> },
+    { id: 'documents', label: 'Documents', icon: <FileText size={18} /> },
+    { id: 'notifs', label: 'Notifications', icon: <Bell size={18} />, badge: unread },
+    { id: 'support', label: 'Help & Support', icon: <HelpCircle size={18} /> },
+    { id: 'settings', label: 'Settings', icon: <Settings size={18} /> },
+  ];
+
+  const go = (t) => { setTab(t); setSidebarOpen(false); };
+
+  return (
+    <div className="app-layout animate-fade">
+      {simDock}
+      {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} />}
+      <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <div className="sidebar-header"><Logo light /></div>
+        <div className="sidebar-content">
+          {NAV.map((n, i) => n.sec ? <div key={i} className="nav-section">{n.sec}</div> : (
+            <button key={n.id} className={`nav-item ${tab === n.id ? 'active' : ''}`} onClick={() => go(n.id)}>
+              {n.icon} {n.label}
+              {n.dot && <span className="nav-dot" />}
+              {n.badge > 0 && <span className="badge badge-danger" style={{ marginLeft: 'auto' }}>{n.badge}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="sidebar-footer">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div className="avatar">{pf.firstName[0]}{pf.lastName[0]}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pf.firstName} {pf.lastName}</div>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>Approved Buddy</div>
             </div>
-            <div style={{display:'flex', alignItems:'center', gap: 24}}>
-              <div style={{display:'flex', alignItems:'center', gap: 12}}>
-                <span style={{fontSize: 14, fontWeight: 600, color: online ? 'var(--status-success)' : 'var(--text-secondary)'}}>{online ? 'Online' : 'Offline'}</span>
-                <div className={`toggle-switch ${online ? 'on' : ''}`} onClick={() => setOnline(!online)}>
-                  <div className="toggle-knob" />
-                </div>
-              </div>
+            <button style={{ color: 'rgba(255,255,255,0.6)' }} onClick={goLogout}><LogOut size={18} /></button>
+          </div>
+        </div>
+      </div>
+
+      <div className="main-content">
+        <div className="topbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button className="menu-btn icon-btn" onClick={() => setSidebarOpen(true)}><Menu size={18} /></button>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 16, display: 'flex', alignItems: 'center', gap: 8 }}><Building2 size={16} style={{ color: 'var(--brand)' }} /> {ENTERPRISE.name}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{ENTERPRISE.city}</div>
             </div>
           </div>
-          
-          <div className="page-content">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button className="pill" style={{ background: locationOn ? 'var(--success-bg)' : 'var(--bg-input)', color: locationOn ? 'var(--success)' : 'var(--text-secondary)' }} onClick={() => setShowLocation(true)}>
+              <LocateFixed size={15} /> <span style={{ display: window.innerWidth < 560 ? 'none' : 'inline' }}>{locationOn ? 'Location on' : 'Location off'}</span>
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 6px 6px 14px', background: 'var(--bg-surface)', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-light)' }}>
+              <span style={{ fontSize: 13.5, fontWeight: 700, color: online ? 'var(--success)' : 'var(--text-secondary)' }}>{online ? 'Online' : 'Offline'}</span>
+              <Toggle on={online} onClick={toggleOnline} />
+            </div>
+            <button className="icon-btn" style={{ color: 'var(--danger)' }} onClick={() => setShowSafety(true)} title="Safety toolkit"><Shield size={18} /></button>
+            <button className="icon-btn" onClick={() => go('notifs')}><Bell size={18} />{unread > 0 && <span className="dot" />}</button>
+          </div>
+        </div>
 
-            {/* TAB: HOME */}
-            {tab === 'home' && (
-              <div className="animate-fade">
-                <h1 style={{fontSize: 32, marginBottom: 8}}>Good Morning, {pf.firstName}.</h1>
-                <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 40}}>Here is your performance summary for today.</p>
-                
-                <div className="grid-3" style={{marginBottom: 40}}>
-                  <div className="stat-card">
-                    <div className="stat-icon" style={{background:'var(--status-success-bg)', color:'var(--status-success)'}}><Wallet size={24}/></div>
-                    <div><div className="stat-value">${earnings.today}.00</div><div className="stat-label">Today's Earnings</div></div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-icon" style={{background:'var(--brand-blue-light)', color:'var(--brand-blue)'}}><Briefcase size={24}/></div>
-                    <div><div className="stat-value">{earnings.count}</div><div className="stat-label">Jobs Completed</div></div>
-                  </div>
-                  <div className="stat-card">
-                    <div className="stat-icon" style={{background:'var(--status-warning-bg)', color:'var(--status-warning)'}}><Star size={24}/></div>
-                    <div><div className="stat-value">4.9 ★</div><div className="stat-label">Average Rating</div></div>
-                  </div>
+        <div className="page-content">
+          <div className="page-narrow">
+            {tab === 'home' && renderHome()}
+            {tab === 'available' && renderAvailable()}
+            {tab === 'active' && renderActive()}
+            {tab === 'schedule' && renderSchedule()}
+            {tab === 'earnings' && renderEarnings()}
+            {tab === 'history' && renderHistory()}
+            {tab === 'profile' && renderProfile()}
+            {tab === 'documents' && renderDocuments()}
+            {tab === 'notifs' && renderNotifs()}
+            {tab === 'support' && renderSupport()}
+            {tab === 'settings' && renderSettings()}
+          </div>
+        </div>
+      </div>
+
+      {/* ===== GLOBAL MODALS ===== */}
+      {detailJob && renderDetailModal()}
+      {showDecline && (
+        <Modal title="Decline this job" sub="Tell your enterprise why you can't take it." icon={<XCircle size={22} />} accent="var(--danger)" onClose={() => setShowDecline(false)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 22 }}>
+            {DECLINE_REASONS.map((r) => (
+              <label key={r} className={`tile ${declineReason === r ? 'selected' : ''}`} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
+                <input type="radio" name="dec" checked={declineReason === r} onChange={() => setDeclineReason(r)} style={{ accentColor: 'var(--brand)' }} /><span style={{ fontWeight: 600, fontSize: 14.5 }}>{r}</span>
+              </label>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button className="btn btn-outline btn-full" onClick={() => setShowDecline(false)}>Cancel</button>
+            <button className="btn btn-danger btn-full" disabled={!declineReason} onClick={() => { setShowDecline(false); setAJob(null); setJStep(null); setTab('available'); flash(`Declined: ${declineReason}`); setDeclineReason(''); }}>Confirm decline</button>
+          </div>
+        </Modal>
+      )}
+      {showCancel && (
+        <Modal title="Cancel accepted job" sub="Cancellations may affect your reliability score." icon={<AlertCircle size={22} />} accent="var(--danger)" onClose={() => setShowCancel(false)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9, marginBottom: 22 }}>
+            {CANCEL_REASONS.map((r) => (
+              <label key={r} className={`tile ${cancelReason === r ? 'selected' : ''}`} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 14 }}>
+                <input type="radio" name="can" checked={cancelReason === r} onChange={() => setCancelReason(r)} style={{ accentColor: 'var(--brand)' }} /><span style={{ fontWeight: 600, fontSize: 14.5 }}>{r}</span>
+              </label>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button className="btn btn-outline btn-full" onClick={() => setShowCancel(false)}>Keep job</button>
+            <button className="btn btn-danger btn-full" disabled={!cancelReason} onClick={() => { setJobs((p) => [{ ...aJob, status: 'cancelled', cancelReason }, ...p]); setShowCancel(false); setAJob(null); setJStep(null); setTab('home'); flash(`Job cancelled: ${cancelReason}`); setCancelReason(''); }}>Confirm cancellation</button>
+          </div>
+        </Modal>
+      )}
+      {showSafety && (
+        <Modal title="Safety toolkit" sub="Immediate help during a job. In danger? Call 911." icon={<Siren size={22} />} accent="var(--danger)" onClose={() => setShowSafety(false)}>
+          <div className="grid-2" style={{ marginBottom: 16 }}>
+            <button className="btn btn-danger" style={{ padding: 18 }} onClick={() => flash('Calling 911…')}><Phone size={18} /> Call 911</button>
+            <button className="btn btn-danger" style={{ padding: 18 }} onClick={() => flash('SOS alert sent to enterprise')}><Siren size={18} /> SOS alert</button>
+            <button className="btn btn-outline" style={{ padding: 18 }} onClick={() => flash('Calling Vizehelp support…')}><Headphones size={18} /> Call support</button>
+            <button className="btn btn-outline" style={{ padding: 18 }} onClick={() => flash('Live location shared')}><MapPinned size={18} /> Share location</button>
+          </div>
+          <div className="card card-pad-sm" style={{ background: 'var(--bg-surface-2)', border: 'none', fontSize: 13.5, color: 'var(--text-secondary)' }}>Emergency contact on file: <b style={{ color: 'var(--text-primary)' }}>{emf.name}</b> ({emf.rel}) · {emf.phone}</div>
+        </Modal>
+      )}
+      {showLocation && (
+        <Modal title="Enable location" sub="Required for job allocation, navigation & arrival proof." icon={<Crosshair size={22} />} onClose={() => setShowLocation(false)}>
+          <div className="map map-light" style={{ height: 170, marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 18, height: 18, borderRadius: '50%', background: 'var(--brand)', boxShadow: '0 0 0 8px var(--brand-soft)', position: 'relative', zIndex: 1 }} />
+          </div>
+          <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
+            {['Receive nearby job dispatches', 'Turn-by-turn navigation to customers', 'GPS arrival verification & live trip safety'].map((t) => (
+              <li key={t} style={{ display: 'flex', gap: 10, fontSize: 14, alignItems: 'center' }}><CheckCircle size={17} style={{ color: 'var(--success)' }} /> {t}</li>
+            ))}
+          </ul>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <button className="btn btn-outline btn-full" onClick={() => setShowLocation(false)}>Not now</button>
+            <button className="btn btn-primary btn-full" onClick={() => { setLocationOn(true); setShowLocation(false); setOnline(true); flash('Location enabled — you are online'); }}>Enable location</button>
+          </div>
+        </Modal>
+      )}
+      {toastEl}
+    </div>
+  );
+
+  // =====================================================
+  // DASHBOARD TAB RENDERERS
+  // =====================================================
+  function renderHome() {
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 6 }}>Good morning, {pf.firstName} 👋</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Here's your snapshot for today, {ENTERPRISE.city.split(',')[0]}.</p>
+
+        {!locationOn && online && (
+          <div className="card card-pad-sm" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 14, background: 'var(--warning-bg)', border: 'none' }}>
+            <Crosshair size={22} style={{ color: 'var(--warning)' }} />
+            <div style={{ flex: 1 }}><div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--warning)' }}>Location is off</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Enable location to receive job dispatches and navigate.</div></div>
+            <button className="btn btn-sm" style={{ background: 'var(--warning)', color: '#fff' }} onClick={() => setShowLocation(true)}>Enable</button>
+          </div>
+        )}
+
+        <div className="grid-4" style={{ marginBottom: 24 }}>
+          <StatCard icon={<Wallet size={24} />} bg="var(--success-bg)" color="var(--success)" value={`$${earnings.today}`} label="Today's earnings" />
+          <StatCard icon={<Briefcase size={24} />} bg="var(--brand-light)" color="var(--brand)" value={earnings.count} label="Jobs completed" />
+          <StatCard icon={<Star size={24} />} bg="var(--warning-bg)" color="var(--warning)" value="4.9" label="Avg. rating" />
+          <StatCard icon={<TrendingUp size={24} />} bg="var(--sky-soft)" color="var(--sky)" value={`$${earnings.week}`} label="This week" />
+        </div>
+
+        <div className="grid-21">
+          <div className="card">
+            <div className="card-header"><div><div className="card-title">Recent activity</div><div className="card-sub">Your latest jobs</div></div><button className="btn btn-ghost btn-sm" onClick={() => go('history')}>View all <ChevronRight size={15} /></button></div>
+            {jobs.slice(0, 5).map((j, i) => (
+              <div key={j.id} style={{ padding: '14px 0', borderBottom: i < 4 ? '1px solid var(--border-light)' : 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', gap: 14, alignItems: 'center', minWidth: 0 }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 11, flexShrink: 0, background: 'var(--brand-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}><Ic name={SVC(j.svc)?.icon || 'Briefcase'} size={19} /></div>
+                  <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 14.5 }}>{j.type}</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{j.date} · {j.id}</div></div>
                 </div>
-                
-                <div className="grid-2-1">
-                  <div className="card">
-                    <div className="card-header"><div className="card-title">Recent Activity</div><button className="btn btn-outline" style={{padding:'8px 16px', fontSize:13}} onClick={()=>setTab('history')}>View All</button></div>
-                    {jobs.slice(0, 5).map((j, i) => (
-                      <div key={j.id} style={{padding: '16px 0', borderBottom: i<4?'1px solid var(--border-light)':'none', display:'flex', justifyContent:'space-between', alignItems:'center'}}>
-                        <div style={{display:'flex', gap:16, alignItems:'center'}}>
-                          <div style={{width:40, height:40, borderRadius:10, background:'var(--bg-app)', display:'flex', alignItems:'center', justifyContent:'center', color:'var(--brand-blue)'}}><CheckCircle size={20}/></div>
-                          <div>
-                            <div style={{fontWeight: 600, fontSize: 15}}>{j.type}</div>
-                            <div style={{fontSize: 13, color:'var(--text-secondary)'}}>{j.date} · {j.id}</div>
-                          </div>
-                        </div>
-                        <div style={{textAlign:'right'}}>
-                          <div style={{fontWeight: 700, fontSize: 16, color: 'var(--status-success)'}}>${j.earn}.00</div>
-                          <div className={`badge ${j.status==='completed'?'badge-success':j.status==='issueRaised'?'badge-warning':'badge-neutral'}`} style={{marginTop: 4, textTransform:'capitalize'}}>{j.status}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="card" style={{background: online ? 'var(--text-primary)' : 'var(--bg-surface)', color: online ? 'white' : 'var(--text-primary)', border: online ? 'none' : '1px solid var(--border-light)'}}>
-                    <div className="card-header"><div className="card-title" style={{color: online ? 'white' : 'var(--text-primary)'}}>System Status</div></div>
-                    <div style={{textAlign:'center', padding: '40px 0'}}>
-                      <div style={{width:24,height:24,borderRadius:12,background:online?'var(--status-success)':'var(--status-danger)', margin:'0 auto 24px', boxShadow:online?'0 0 0 12px rgba(52,199,89,0.2)':'0 0 0 12px rgba(255,59,48,0.2)'}}/>
-                      <h3 style={{color: online ? 'white' : 'var(--text-primary)', marginBottom: 12, fontSize: 24}}>{online ? 'You are Online' : 'You are Offline'}</h3>
-                      <p style={{color: online ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary)', fontSize: 15, lineHeight:1.6, padding:'0 20px'}}>
-                        {online ? 'Ready to receive job dispatches in your service area.' : 'Go online to start receiving job assignments.'}
-                      </p>
-                      <button className="btn" style={{marginTop: 32, background: online ? 'rgba(255,255,255,0.1)' : 'var(--bg-input)', color: online ? 'white' : 'var(--text-primary)', width:'80%'}} onClick={()=>setOnline(!online)}>
-                        {online ? 'Go Offline' : 'Go Online'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <div style={{ textAlign: 'right' }}><div style={{ fontWeight: 800, fontSize: 16, color: 'var(--success)' }}>${j.earn}</div><StatusPill status={j.status} /></div>
               </div>
-            )}
+            ))}
+          </div>
 
-            {/* TAB: JOBS (ACTIVE JOB LIFECYCLE) */}
-            {tab === 'jobs' && (
-              <div className="animate-fade">
-                <h1 style={{fontSize: 32, marginBottom: 40}}>Active Assignment</h1>
-                
-                {!aJob ? (
-                  <div className="card" style={{textAlign:'center', padding: '120px 40px'}}>
-                    <Briefcase size={64} style={{color:'var(--border-medium)', margin:'0 auto 24px'}} />
-                    <h2 style={{fontSize: 24, marginBottom: 12}}>No Active Jobs</h2>
-                    <p style={{color:'var(--text-secondary)', fontSize: 16}}>You are currently not assigned to any jobs. Go online and wait for a dispatch.</p>
-                  </div>
-                ) : (
-                  <div className="grid-2-1">
-                    <div>
-                      {jStep === 'dispatched' && (
-                        <div className="card" style={{border: '2px solid var(--brand-blue)', padding: 48}}>
-                          <div style={{display:'flex', justifyContent:'space-between', marginBottom: 32}}>
-                            <h2 style={{fontSize: 28, color:'var(--brand-blue)', display:'flex', alignItems:'center', gap:12}}><Zap size={28}/> New Dispatch!</h2>
-                            <span className="badge badge-warning" style={{padding:'8px 16px', fontSize:14}}>Action Required</span>
-                          </div>
-                          <div style={{fontSize: 64, fontWeight: 800, textAlign:'center', marginBottom: 48, color:'var(--status-danger)', letterSpacing: -2}}>00:29</div>
-                          
-                          <div style={{background:'var(--bg-app)', borderRadius:'var(--radius-md)', padding: 32, marginBottom: 40}}>
-                            <div className="grid-2" style={{rowGap: 24}}>
-                              <div><div className="form-label">Service Type</div><div style={{fontWeight:600, fontSize:16}}>{aJob.type}</div></div>
-                              <div><div className="form-label">Estimated Earnings</div><div style={{fontWeight:800, fontSize:20, color:'var(--status-success)'}}>${aJob.earn}.00</div></div>
-                              <div><div className="form-label">Distance & Duration</div><div style={{fontWeight:600, fontSize:16}}>{aJob.dist} · {aJob.dur}</div></div>
-                              <div><div className="form-label">Service Location</div><div style={{fontWeight:600, fontSize:16}}>{aJob.loc}</div></div>
-                            </div>
-                          </div>
-                          
-                          <div style={{display:'flex', gap: 16}}>
-                            <button className="btn btn-primary" style={{flex:2, padding: 20, fontSize: 16}} onClick={() => setJStep('accepted')}><Check size={20}/> Accept Job</button>
-                            <button className="btn btn-outline" style={{flex:1, padding: 20, fontSize: 16, color:'var(--status-danger)', borderColor:'var(--status-danger-bg)'}} onClick={() => setShowDecline(true)}>Decline</button>
-                          </div>
-                        </div>
-                      )}
-
-                      {showDecline && (
-                        <div className="card" style={{padding: 48, marginTop: 24, border: '2px solid var(--status-danger)'}}>
-                          <h2 style={{fontSize: 24, marginBottom: 16, color:'var(--status-danger)'}}>Select Reason to Decline</h2>
-                          <div style={{display:'flex', flexDirection:'column', gap: 12, marginBottom: 24}}>
-                            {['Too far', 'Not available', 'Wrong service type', 'Low payout', 'Safety concern', 'Do not have required tools', 'Other'].map(r=>(
-                              <label key={r} style={{display:'flex', alignItems:'center', gap: 12, padding: 12, background:'var(--bg-app)', borderRadius:'var(--radius-sm)', cursor:'pointer'}}>
-                                <input type="radio" name="decline" value={r} onChange={e=>setDeclineReason(e.target.value)} />
-                                <span style={{fontSize: 15, fontWeight:500}}>{r}</span>
-                              </label>
-                            ))}
-                          </div>
-                          <div style={{display:'flex', gap: 16}}>
-                            <button className="btn btn-outline" style={{flex:1}} onClick={() => setShowDecline(false)}>Cancel</button>
-                            <button className="btn btn-primary" style={{flex:2, background:'var(--status-danger)'}} disabled={!declineReason} onClick={() => {setShowDecline(false); setAJob(null); setJStep(null); setTab('home'); alert('Job declined: ' + declineReason);}}>Confirm Decline</button>
-                          </div>
-                        </div>
-                      )}
-
-                      {showSafety && (
-                        <div className="card" style={{padding: 48, marginTop: 24, border: '2px solid var(--status-danger)'}}>
-                          <h2 style={{fontSize: 24, marginBottom: 16, color:'var(--status-danger)', display:'flex', alignItems:'center', gap:8}}><AlertCircle size={24}/> Safety Toolkit</h2>
-                          <p style={{marginBottom:24, color:'var(--text-secondary)'}}>If you are in immediate danger, call 911. Your location will be shared automatically.</p>
-                          <div className="grid-2" style={{gap: 16, marginBottom: 24}}>
-                            <button className="btn btn-primary" style={{padding:20, background:'var(--status-danger)'}} onClick={()=>alert('Calling 911...')}>Call 911</button>
-                            <button className="btn btn-primary" style={{padding:20, background:'var(--status-danger)'}} onClick={()=>alert('Triggering SOS Alert...')}>SOS Alert</button>
-                            <button className="btn btn-outline" style={{padding:20}} onClick={()=>alert('Calling Vizehelp Support...')}>Call Support</button>
-                            <button className="btn btn-outline" style={{padding:20}} onClick={()=>alert('Live location shared with Enterprise.')}>Share Location</button>
-                          </div>
-                          <button className="btn btn-secondary btn-full" onClick={() => setShowSafety(false)}>Close Toolkit</button>
-                        </div>
-                      )}
-
-                      {jStep === 'accepted' && (
-                        <div className="card" style={{padding: 48}}>
-                          <div style={{display:'flex', alignItems:'center', gap: 20, marginBottom: 32}}>
-                            <div style={{width:56, height:56, borderRadius:'50%', background:'var(--status-success-bg)', color:'var(--status-success)', display:'flex', alignItems:'center', justifyContent:'center'}}><Check size={28}/></div>
-                            <div><h2 style={{fontSize: 28, marginBottom: 4}}>Job Accepted</h2><p style={{color:'var(--text-secondary)', fontSize: 15}}>Review details before navigating to the customer.</p></div>
-                          </div>
-                          <div className="map-placeholder" style={{marginBottom: 32, height: 300, display:'flex', alignItems:'center', justifyContent:'center'}}>
-                            <div style={{background:'white', padding:'12px 24px', borderRadius:24, boxShadow:'var(--shadow-sm)', fontWeight:600}}>Map Preview</div>
-                          </div>
-                          <div style={{display:'flex', gap: 16}}>
-                            <button className="btn btn-primary" style={{flex: 1, padding: 18}} onClick={() => setJStep('onway')}><MapPin size={18}/> Start Navigation</button>
-                            <button className="btn btn-outline" style={{padding: 18}}><Phone size={18}/> Call Customer</button>
-                          </div>
-                        </div>
-                      )}
-
-                      {jStep === 'onway' && (
-                        <div className="card" style={{padding: 48}}>
-                          <h2 style={{fontSize: 28, marginBottom: 12}}>Navigating to Customer</h2>
-                          <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 32}}>{aJob.customer} has been notified of your ETA.</p>
-                          <div className="map-placeholder" style={{marginBottom: 32, height: 340, background:'#1D1D1F'}}>
-                            {/* Dummy Map Route */}
-                            <div style={{position:'absolute', top:'50%', left:'20%', width:'60%', height:4, background:'var(--brand-blue)', transform:'rotate(-10deg)', borderRadius:2}}/>
-                            <div style={{position:'absolute', top:'58%', left:'20%', width:16, height:16, borderRadius:'50%', background:'white', boxShadow:'0 0 0 4px var(--brand-blue)', transform:'translate(-50%, -50%)'}}/>
-                            <div style={{position:'absolute', top:'42%', left:'80%', width:16, height:16, borderRadius:'50%', background:'var(--status-danger)', border:'3px solid white', transform:'translate(-50%, -50%)'}}/>
-                            <div style={{position:'absolute', top:24, left:24, background:'rgba(255,255,255,0.9)', padding:'12px 20px', borderRadius:12, fontWeight:700, fontSize:20}}>12 min ETA</div>
-                          </div>
-                          <button className="btn btn-primary btn-full" style={{padding: 18, fontSize: 16}} onClick={() => setJStep('arrived')}>Mark as Arrived</button>
-                        </div>
-                      )}
-
-                      {jStep === 'arrived' && (
-                        <div className="card" style={{padding: 64, textAlign:'center'}}>
-                          <div style={{fontSize: 64, marginBottom: 24}}>📍</div>
-                          <h2 style={{fontSize: 32, marginBottom: 16}}>Arrived at Destination</h2>
-                          <p style={{color:'var(--text-secondary)', fontSize: 16, maxWidth: 400, margin:'0 auto 48px', lineHeight: 1.6}}>Ask the customer for their 4-digit start PIN to confirm arrival and begin the service.</p>
-                          <div className="form-group" style={{maxWidth: 320, margin:'0 auto 40px'}}>
-                            <input className="form-input" placeholder="0 0 0 0" style={{fontSize: 32, letterSpacing: 24, textAlign:'center', fontWeight: 700, padding:'24px 0', border:'2px solid var(--brand-blue)'}} />
-                            <div style={{fontSize: 13, color:'var(--text-tertiary)', marginTop: 12}}>Test PIN: 1234</div>
-                          </div>
-                          <button className="btn btn-primary btn-full" style={{maxWidth: 320, padding: 18}} onClick={() => setJStep('started')}><Lock size={16}/> Verify PIN & Start</button>
-                        </div>
-                      )}
-
-                      {jStep === 'started' && (
-                        <div className="card" style={{padding: 48}}>
-                          <h2 style={{fontSize: 28, marginBottom: 8}}>Service In Progress</h2>
-                          <p style={{color:'var(--text-secondary)', marginBottom: 40}}>Complete the mandatory SOP checklist and upload proof photos.</p>
-                          
-                          <div style={{background:'var(--bg-app)', borderRadius:'var(--radius-md)', padding: 24, marginBottom: 40}}>
-                            <div style={{fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color:'var(--text-secondary)', marginBottom: 20}}>SOP Checklist</div>
-                            {['Checked charging port', 'Assisted customer connection', 'Captured Before/After photos'].map((task, i) => (
-                              <div key={i} style={{display:'flex', alignItems:'center', gap: 16, padding: '12px 0', borderBottom: i<2?'1px solid var(--border-light)':'none', cursor:'pointer'}}>
-                                <div style={{width:24, height:24, borderRadius:6, border:'2px solid var(--border-medium)'}}/>
-                                <div style={{fontSize: 15, fontWeight: 500}}>{task}</div>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div style={{display:'flex', gap: 20, marginBottom: 48}}>
-                            <UB done={false} label="Before Photo" onClick={()=>{}}/>
-                            <UB done={false} label="After Photo" onClick={()=>{}}/>
-                          </div>
-
-                          <button className="btn btn-primary btn-full" style={{padding: 20, fontSize: 16}} onClick={() => setJStep('waiting')}><CheckCircle size={20}/> Mark Service Completed</button>
-                        </div>
-                      )}
-
-                      {jStep === 'waiting' && (
-                        <div className="card" style={{padding: 80, textAlign:'center', background:'var(--bg-surface)'}}>
-                          <div style={{width:100, height:100, borderRadius:'50%', background:'var(--status-success-bg)', color:'var(--status-success)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 32px'}}>
-                            <CheckCircle size={56} />
-                          </div>
-                          <h2 style={{fontSize: 32, marginBottom: 16}}>Awaiting Customer Confirmation</h2>
-                          <p style={{color:'var(--text-secondary)', fontSize: 16, maxWidth: 480, margin:'0 auto 40px', lineHeight: 1.6}}>
-                            Service has been marked complete. Waiting for the customer to confirm on their device. (Use the ⚡ Developer Console to simulate the customer's response).
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div>
-                      <div className="card" style={{position:'sticky', top: 100}}>
-                        <div className="card-header"><div className="card-title">Job Reference</div></div>
-                        <div style={{display:'flex', flexDirection:'column', gap: 16}}>
-                          <div><div className="form-label">Booking ID</div><div style={{fontWeight:600}}>{aJob.id}</div></div>
-                          <div><div className="form-label">Customer</div><div style={{fontWeight:600}}>{aJob.customer}</div></div>
-                          <div><div className="form-label">Phone Number</div><div style={{fontWeight:600}}>{aJob.phone}</div></div>
-                          <div><div className="form-label">Location</div><div style={{fontWeight:600, lineHeight:1.5}}>{aJob.loc}</div></div>
-                          <hr style={{border:'none', borderTop:'1px solid var(--border-light)', margin:'8px 0'}}/>
-                          <div><div className="form-label">Expected Earnings</div><div style={{fontWeight:700, color:'var(--status-success)', fontSize: 32, letterSpacing:-1}}>${aJob.earn}.00</div></div>
-                        </div>
-                        {jStep !== 'dispatched' && jStep !== 'waiting' && (
-                          <div style={{marginTop: 32}}>
-                            <button className="btn btn-outline btn-full" style={{marginBottom: 12, color:'var(--status-danger)', borderColor:'var(--status-danger-bg)'}} onClick={() => setShowSafety(true)}><AlertCircle size={18} style={{marginRight:8}}/> Safety Toolkit</button>
-                            <button className="btn btn-outline btn-full" style={{borderColor:'var(--border-light)'}}>Report Issue</button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* TAB: AVAILABLE JOBS */}
-            {tab === 'available' && (
-              <div className="animate-fade">
-                <div style={{display:'flex', justifyContent:'space-between', alignItems:'flex-end', marginBottom: 40}}>
-                  <div>
-                    <h1 style={{fontSize: 32, marginBottom: 8}}>Available Jobs</h1>
-                    <p style={{color:'var(--text-secondary)', fontSize: 16}}>Open assignments in your service area.</p>
-                  </div>
-                  <div style={{display:'flex', gap: 12}}>
-                    <button className="btn btn-outline"><Search size={16}/> Search</button>
-                    <button className="btn btn-outline">Filter Area</button>
-                  </div>
-                </div>
-
-                {!online ? (
-                  <div className="card" style={{textAlign:'center', padding: '120px 40px'}}>
-                    <Power size={64} style={{color:'var(--border-medium)', margin:'0 auto 24px'}} />
-                    <h2 style={{fontSize: 24, marginBottom: 12}}>You are Offline</h2>
-                    <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 32}}>You must be online to view and accept available jobs in your area.</p>
-                    <button className="btn btn-primary" onClick={()=>setOnline(true)} style={{padding: '16px 40px'}}>Go Online</button>
-                  </div>
-                ) : (
-                  <div className="grid-2">
-                    {jobs.filter(j=>j.status==='new').map(j=>(
-                      <div key={j.id} className="card" style={{display:'flex', flexDirection:'column', justifyContent:'space-between'}}>
-                        <div>
-                          <div style={{display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom: 16}}>
-                            <span className="badge badge-blue">{j.type}</span>
-                            <span style={{fontWeight:700, fontSize:24, color:'var(--status-success)'}}>${j.earn}</span>
-                          </div>
-                          <h3 style={{fontSize: 18, marginBottom: 8, lineHeight:1.4}}>{j.loc}</h3>
-                          <div style={{color:'var(--text-secondary)', fontSize:14, marginBottom: 24}}>Distance: {j.dist} · SLA: {j.sla}</div>
-                        </div>
-                        <button className="btn btn-primary btn-full" onClick={()=>{setAJob({...j, status:'accepted'}); setJStep('accepted'); setTab('jobs');}}>Accept Assignment</button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* TAB: EARNINGS */}
-            {tab === 'earnings' && (
-              <div className="animate-fade">
-                <h1 style={{fontSize: 32, marginBottom: 8}}>Earnings</h1>
-                <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 40}}>Track your payouts, tips, and bonuses.</p>
-                
-                <div className="grid-4" style={{marginBottom: 40}}>
-                  <div className="stat-card"><div className="stat-icon" style={{background:'var(--status-success-bg)', color:'var(--status-success)'}}><Wallet size={24}/></div><div><div className="stat-value">${earnings.today}</div><div className="stat-label">Today</div></div></div>
-                  <div className="stat-card"><div className="stat-icon" style={{background:'var(--brand-blue-light)', color:'var(--brand-blue)'}}><TrendingUp size={24}/></div><div><div className="stat-value">${earnings.week}</div><div className="stat-label">This Week</div></div></div>
-                  <div className="stat-card"><div className="stat-icon" style={{background:'var(--status-warning-bg)', color:'var(--status-warning)'}}><Clock size={24}/></div><div><div className="stat-value">${earnings.pending}</div><div className="stat-label">Pending Payout</div></div></div>
-                  <div className="stat-card"><div className="stat-icon" style={{background:'var(--bg-input)', color:'var(--text-secondary)'}}><CheckCircle size={24}/></div><div><div className="stat-value">${earnings.paid}</div><div className="stat-label">Total Paid</div></div></div>
-                </div>
-
-                <div className="card" style={{marginBottom: 32}}>
-                  <div className="card-header"><div className="card-title">Payout History</div></div>
-                  <div className="table-container">
-                    <table>
-                      <thead><tr><th>Payout Date</th><th>Account</th><th>Status</th><th style={{textAlign:'right'}}>Amount</th></tr></thead>
-                      <tbody>
-                        <tr><td style={{fontWeight:600}}>Jun 7, 2026</td><td>Chase Checking ...7823</td><td><span className="badge badge-warning">Processing</span></td><td style={{textAlign:'right', fontWeight:700}}>$420.00</td></tr>
-                        <tr><td style={{fontWeight:600}}>May 31, 2026</td><td>Chase Checking ...7823</td><td><span className="badge badge-success">Paid</span></td><td style={{textAlign:'right', fontWeight:700, color:'var(--status-success)'}}>$640.00</td></tr>
-                        <tr><td style={{fontWeight:600}}>May 24, 2026</td><td>Chase Checking ...7823</td><td><span className="badge badge-success">Paid</span></td><td style={{textAlign:'right', fontWeight:700, color:'var(--status-success)'}}>$515.00</td></tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="card">
-                  <div className="card-header"><div className="card-title">Earnings Breakdown</div><button className="btn btn-outline" style={{padding:'8px 16px'}}><FileText size={14}/> Export CSV</button></div>
-                  <div className="table-container">
-                    <table>
-                      <thead><tr><th>Job ID</th><th>Type</th><th>Date</th><th>Status</th><th style={{textAlign:'right'}}>Amount</th></tr></thead>
-                      <tbody>
-                        {jobs.filter(j=>['completed','issueRaised'].includes(j.status)).map(j=>(
-                          <tr key={j.id}>
-                            <td style={{fontWeight:600}}>{j.id}</td>
-                            <td>{j.type}</td>
-                            <td style={{color:'var(--text-secondary)'}}>{j.date}</td>
-                            <td><span className={`badge ${j.status==='completed'?'badge-success':'badge-warning'}`}>{j.status==='completed'?'Paid':'Pending Review'}</span></td>
-                            <td style={{textAlign:'right', fontWeight:700, color: j.status==='completed'?'var(--status-success)':'var(--text-primary)'}}>${j.earn}.00</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {tab === 'history' && (
-              <div className="animate-fade">
-                <h1 style={{fontSize: 32, marginBottom: 8}}>Job History</h1>
-                <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 40}}>Review your completed and cancelled jobs.</p>
-                <div className="card">
-                  <div className="card-header"><div className="card-title">All Jobs</div></div>
-                  <div className="table-container">
-                    <table>
-                      <thead><tr><th>Job ID</th><th>Type</th><th>Customer Area</th><th>Date</th><th>Status</th></tr></thead>
-                      <tbody>
-                        {jobs.filter(j=>['completed','cancelled','rejected','issueRaised'].includes(j.status)).map(j=>(
-                          <tr key={j.id}>
-                            <td style={{fontWeight:600}}>{j.id}</td>
-                            <td>{j.type}</td>
-                            <td>{j.area}</td>
-                            <td style={{color:'var(--text-secondary)'}}>{j.date}</td>
-                            <td>
-                              <span className={`badge ${j.status==='completed'?'badge-success':j.status==='cancelled'?'badge-error':'badge-warning'}`}>
-                                {j.status==='completed'?'Completed':j.status==='cancelled'?'Cancelled':j.status==='rejected'?'Declined':'Disputed'}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {tab === 'profile' && (
-              <div className="animate-fade">
-                <h1 style={{fontSize: 32, marginBottom: 8}}>Profile & Settings</h1>
-                <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 40}}>Manage your enterprise Buddy account.</p>
-                
-                <div className="grid-2-1" style={{marginBottom: 32}}>
-                  <div style={{display:'flex', flexDirection:'column', gap: 24}}>
-                    <div className="card">
-                      <div className="card-header"><div className="card-title">Personal Details</div></div>
-                      <div className="grid-2" style={{gap: 16}}>
-                        <div><div className="form-label">Name</div><div style={{fontWeight:600}}>{pf.firstName} {pf.lastName}</div></div>
-                        <div><div className="form-label">Enterprise ID</div><div style={{fontWeight:600}}>ABC123</div></div>
-                        <div><div className="form-label">Email</div><input className="form-input" value={pf.email} readOnly/></div>
-                        <div><div className="form-label">Phone</div><input className="form-input" value={phone || '+1 (555) 000-0000'} readOnly/></div>
-                      </div>
-                    </div>
-                    
-                    <div className="card">
-                      <div className="card-header"><div className="card-title">Document Status</div></div>
-                      <div style={{display:'flex', flexDirection:'column', gap: 16}}>
-                        <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', paddingBottom:16, borderBottom:'1px solid var(--border-light)'}}>
-                          <div style={{fontWeight:600}}>Driver's License</div>
-                          <span className="badge badge-success">Verified</span>
-                        </div>
-                        <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
-                          <div style={{fontWeight:600}}>Background Check (FCRA)</div>
-                          <span className="badge badge-success">Cleared</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div style={{display:'flex', flexDirection:'column', gap: 24}}>
-                    <div className="card">
-                      <div className="card-header"><div className="card-title">App Settings</div></div>
-                      <div style={{display:'flex', flexDirection:'column', gap: 16}}>
-                        <label style={{display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer'}}>
-                          <span style={{fontWeight:500}}>Push Notifications</span>
-                          <input type="checkbox" defaultChecked />
-                        </label>
-                        <label style={{display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer'}}>
-                          <span style={{fontWeight:500}}>Location Tracking (Active Jobs)</span>
-                          <input type="checkbox" defaultChecked />
-                        </label>
-                        <label style={{display:'flex', justifyContent:'space-between', alignItems:'center', cursor:'pointer'}}>
-                          <span style={{fontWeight:500}}>Instant Job Offers</span>
-                          <input type="checkbox" defaultChecked />
-                        </label>
-                      </div>
-                    </div>
-                    <button className="btn btn-outline btn-full" style={{color:'var(--status-danger)', borderColor:'var(--status-danger)'}} onClick={() => setScreen('login')}>Log Out Securely</button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {tab === 'notifs' && (
-              <div className="animate-fade">
-                <h1 style={{fontSize: 32, marginBottom: 8}}>Notifications</h1>
-                <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 40}}>Stay updated on jobs and account status.</p>
-                <div style={{display:'flex', flexDirection:'column', gap: 16}}>
-                  {notifs.map(n=>(
-                    <div key={n.id} className="card" style={{display:'flex', gap: 20, alignItems:'flex-start', opacity: n.read ? 0.7 : 1}}>
-                      <div style={{width:48, height:48, borderRadius:'50%', background: n.read ? 'var(--bg-input)' : 'var(--brand-blue-light)', color: n.read ? 'var(--text-secondary)' : 'var(--brand-blue)', display:'flex', alignItems:'center', justifyContent:'center'}}>
-                        {n.type==='job' ? <Briefcase size={24}/> : n.type==='payout' ? <Wallet size={24}/> : <Info size={24}/>}
-                      </div>
-                      <div style={{flex:1}}>
-                        <div style={{display:'flex', justifyContent:'space-between', marginBottom: 4}}>
-                          <div style={{fontWeight:700, fontSize:18}}>{n.title}</div>
-                          <div style={{fontSize:13, color:'var(--text-secondary)'}}>{n.time}</div>
-                        </div>
-                        <p style={{color:'var(--text-secondary)', fontSize:15, lineHeight:1.5}}>{n.body}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {tab === 'support' && (
-              <div className="animate-fade">
-                <h1 style={{fontSize: 32, marginBottom: 8}}>Help Center</h1>
-                <p style={{color:'var(--text-secondary)', fontSize: 16, marginBottom: 40}}>Get assistance with jobs, payouts, or your account.</p>
-                <div className="grid-2-1" style={{gap: 32}}>
-                  <div className="card">
-                    <h2 style={{fontSize: 24, marginBottom: 24}}>Submit a Support Ticket</h2>
-                    <div className="form-group">
-                      <label className="form-label">Issue Category</label>
-                      <select className="form-input"><option>Payment Missing</option><option>Job Cancellation Issue</option><option>Customer Dispute</option><option>App Glitch</option></select>
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Related Job ID (Optional)</label>
-                      <input className="form-input" placeholder="e.g. JOB-1002" />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Description</label>
-                      <textarea className="form-input" style={{height: 120, resize:'none'}} placeholder="Please describe the issue in detail..."></textarea>
-                    </div>
-                    <button className="btn btn-primary" onClick={()=>alert('Ticket submitted successfully to Enterprise Support.')}>Submit Ticket</button>
-                  </div>
-                  <div>
-                    <div className="card" style={{background:'var(--bg-app)', border:'none'}}>
-                      <h3 style={{fontSize: 18, marginBottom: 16}}>Recent Tickets</h3>
-                      <div style={{display:'flex', flexDirection:'column', gap: 16}}>
-                        <div style={{background:'var(--bg-surface)', padding: 16, borderRadius:'var(--radius-sm)'}}>
-                          <div style={{display:'flex', justifyContent:'space-between', marginBottom: 8}}>
-                            <span style={{fontWeight:600}}>TKT-9942</span>
-                            <span className="badge badge-warning">In Review</span>
-                          </div>
-                          <div style={{fontSize:13, color:'var(--text-secondary)'}}>Submitted 2 days ago regarding JOB-1002 payment holdup.</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
+          <div className="hero-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+              <span style={{ fontSize: 13.5, fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>AVAILABILITY</span>
+              {online ? <div className="live-dot" /> : <Power size={18} style={{ color: 'rgba(255,255,255,0.6)' }} />}
+            </div>
+            <h3 style={{ color: '#fff', fontSize: 24, marginBottom: 8 }}>{online ? "You're online" : "You're offline"}</h3>
+            <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>{online ? 'Ready to receive dispatches across your service area.' : 'Go online to start receiving job assignments.'}</p>
+            <button className="btn btn-full" style={{ background: '#fff', color: 'var(--brand-strong)' }} onClick={toggleOnline}>{online ? 'Go offline' : 'Go online'}</button>
+            <hr style={{ border: 'none', borderTop: '1px solid rgba(255,255,255,0.15)', margin: '22px 0' }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}><span style={{ color: 'rgba(255,255,255,0.65)' }}>Pending payout</span><b>${earnings.pending}.00</b></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginTop: 10 }}><span style={{ color: 'rgba(255,255,255,0.65)' }}>This month</span><b>${earnings.month}.00</b></div>
           </div>
         </div>
       </div>
     );
   }
 
-  return null;
+  function renderAvailable() {
+    const open = jobs.filter((j) => j.status === 'new');
+    return (
+      <div className="animate-fade">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 24, gap: 16, flexWrap: 'wrap' }}>
+          <div><h1 style={{ fontSize: 30, marginBottom: 6 }}>Available jobs</h1><p style={{ color: 'var(--text-secondary)', fontSize: 16 }}>Open assignments matched to your area & services.</p></div>
+          <button className="btn btn-outline btn-sm"><Filter size={15} /> Filter area</button>
+        </div>
+        {!online ? (
+          <EmptyState icon={<Power size={36} />} title="You're offline" text="Go online to view and accept jobs available in your service area." action={<button className="btn btn-primary" onClick={toggleOnline}>Go online</button>} />
+        ) : open.length === 0 ? (
+          <EmptyState icon={<Search size={36} />} title="No open jobs right now" text="New dispatches will appear here automatically. Keep your status online to get matched." />
+        ) : (
+          <div className="grid-2">
+            {open.map((j) => (
+              <div key={j.id} className="card card-hover" style={{ display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <div style={{ width: 46, height: 46, borderRadius: 12, background: 'var(--brand-light)', color: 'var(--brand)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic name={SVC(j.svc)?.icon || 'Briefcase'} size={22} /></div>
+                    <div><div style={{ fontWeight: 700, fontSize: 16 }}>{j.type}</div><span className={`badge ${j.priority === 'high' ? 'badge-danger' : j.priority === 'med' ? 'badge-warning' : 'badge-neutral'}`} style={{ marginTop: 2 }}>{j.priority === 'high' ? 'High priority' : j.priority === 'med' ? 'Standard' : 'Low priority'}</span></div>
+                  </div>
+                  <div style={{ fontWeight: 800, fontSize: 24, color: 'var(--success)' }}>${j.earn}</div>
+                </div>
+                <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 6, display: 'flex', gap: 7, alignItems: 'center' }}><MapPin size={15} /> {j.loc}</div>
+                <div style={{ display: 'flex', gap: 16, fontSize: 13.5, color: 'var(--text-secondary)', marginBottom: 18 }}><span><b style={{ color: 'var(--text-primary)' }}>{j.dist}</b> away</span><span>⏱ {j.dur}</span><span>SLA {j.sla}</span></div>
+                <div style={{ display: 'flex', gap: 10, marginTop: 'auto' }}>
+                  <button className="btn btn-outline btn-full btn-sm" onClick={() => setDetailJob(j)}>View details</button>
+                  <button className="btn btn-primary btn-full btn-sm" onClick={() => acceptFromList(j)}>Accept</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function renderDetailModal() {
+    const j = detailJob;
+    return (
+      <Modal title={j.type} sub={`${j.id} · ${j.area}`} icon={<Ic name={SVC(j.svc)?.icon || 'Briefcase'} size={22} />} onClose={() => setDetailJob(null)} max={580}>
+        <div className="map map-light" style={{ height: 150, marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="badge" style={{ background: '#fff', boxShadow: 'var(--shadow-sm)', position: 'relative', zIndex: 1, padding: '8px 14px' }}><MapPin size={14} style={{ color: 'var(--brand)' }} /> {j.dist} away</div>
+        </div>
+        <div className="grid-2" style={{ gap: 16, marginBottom: 18 }}>
+          <KV label="Estimated earnings" value={`$${j.earn}.00`} color="var(--success)" />
+          <KV label="Duration" value={j.dur} />
+          <KV label="Arrival SLA" value={j.sla} />
+          <KV label="Payment" value={j.pay} />
+          <div className="span-2"><KV label="Customer" value={`${j.customer} · ${j.phone}`} /></div>
+          <div className="span-2"><KV label="Location" value={j.loc} /></div>
+        </div>
+        <div className="card card-pad-sm" style={{ background: 'var(--bg-surface-2)', border: 'none', marginBottom: 14 }}><div className="kv-label">Instructions</div><p style={{ fontSize: 14, lineHeight: 1.6 }}>{j.instr}</p></div>
+        {j.tools && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 22 }}>{j.tools.map((t) => <span key={t} className="badge badge-sky"><ClipboardList size={12} /> {t}</span>)}</div>}
+        <div style={{ display: 'flex', gap: 12 }}>
+          <button className="btn btn-outline btn-full" onClick={() => { setDetailJob(null); setShowDecline(true); }}>Decline</button>
+          <button className="btn btn-primary btn-full" onClick={() => acceptFromList(j)}><Check size={16} /> Accept job</button>
+        </div>
+      </Modal>
+    );
+  }
+
+  function renderActive() {
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 24 }}>Active assignment</h1>
+        {!aJob ? (
+          <EmptyState icon={<Briefcase size={36} />} title="No active job" text="You're not currently on a job. Accept one from Available Jobs or wait for a dispatch while online." action={<button className="btn btn-primary" onClick={() => go('available')}>Browse available jobs</button>} />
+        ) : (
+          <div className="grid-21">
+            <div>{renderActivePanel()}</div>
+            <div>
+              <div className="card" style={{ position: 'sticky', top: 96 }}>
+                <div className="card-header"><div className="card-title">Job reference</div><span className="badge badge-blue">{aJob.id}</span></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <KV label="Service" value={aJob.type} />
+                  <KV label="Customer" value={aJob.customer} />
+                  <KV label="Phone" value={aJob.phone} />
+                  <KV label="Location" value={aJob.loc} />
+                  <hr className="divider" />
+                  <KV label="Estimated earnings" value={`$${aJob.earn}.00`} big color="var(--success)" />
+                </div>
+                {jStep && !['dispatched', 'waiting'].includes(jStep) && (
+                  <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <button className="btn btn-outline btn-full" onClick={() => flash(`Calling ${aJob.customer}…`)}><Phone size={16} /> Call customer</button>
+                    <button className="btn btn-danger-soft btn-full" onClick={() => setShowSafety(true)}><Shield size={16} /> Safety toolkit</button>
+                    <button className="btn btn-ghost btn-full" style={{ color: 'var(--danger)' }} onClick={() => setShowCancel(true)}>Cancel job</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function renderActivePanel() {
+    // DISPATCHED (US-021/022/023)
+    if (jStep === 'dispatched') return (
+      <div className="card" style={{ border: '2px solid var(--brand)', boxShadow: 'var(--shadow-md)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+          <h2 style={{ fontSize: 24, color: 'var(--brand)', display: 'flex', alignItems: 'center', gap: 10 }}><Zap size={24} /> New dispatch</h2>
+          <span className="badge badge-warning" style={{ padding: '7px 14px' }}>Action required</span>
+        </div>
+        <div className="countdown" style={{ color: jobTimer <= 10 ? 'var(--danger)' : 'var(--brand)', marginBottom: 8 }}>{mmss(jobTimer)}</div>
+        <p style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13.5, marginBottom: 24 }}>{jobTimer === 0 ? 'Offer expired — releasing to other Buddies.' : 'Respond before the timer runs out.'}</p>
+        <div className="card card-pad-sm" style={{ background: 'var(--bg-surface-2)', border: 'none', marginBottom: 22 }}>
+          <div className="grid-2" style={{ rowGap: 18 }}>
+            <KV label="Service type" value={aJob.type} />
+            <KV label="Earnings" value={`$${aJob.earn}.00`} color="var(--success)" />
+            <KV label="Distance · duration" value={`${aJob.dist} · ${aJob.dur}`} />
+            <KV label="Arrival SLA" value={aJob.sla} />
+            <div className="span-2"><KV label="Location" value={aJob.loc} /></div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 12 }}>
+          <button className="btn btn-primary" style={{ flex: 2 }} disabled={jobTimer === 0} onClick={() => setJStep('accepted')}><Check size={18} /> Accept job</button>
+          <button className="btn btn-outline" style={{ flex: 1, color: 'var(--danger)' }} onClick={() => setShowDecline(true)}>Decline</button>
+        </div>
+      </div>
+    );
+
+    // ACCEPTED (US-024) + NAVIGATION (US-025)
+    if (jStep === 'accepted' || jStep === 'onway') {
+      const onway = jStep === 'onway';
+      return (
+        <div className="card">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
+            <div style={{ width: 50, height: 50, borderRadius: 14, background: onway ? 'var(--sky-soft)' : 'var(--success-bg)', color: onway ? 'var(--sky)' : 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{onway ? <Navigation size={24} /> : <Check size={24} />}</div>
+            <div><h2 style={{ fontSize: 22 }}>{onway ? 'En route to customer' : 'Job accepted'}</h2><p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>{onway ? `${aJob.customer} has been notified of your ETA.` : 'Review the route, then start navigation.'}</p></div>
+          </div>
+          <div className="map" style={{ height: 320, marginBottom: 20 }}>
+            <div style={{ position: 'absolute', top: '52%', left: '18%', width: '64%', height: 4, background: 'var(--sky)', transform: 'rotate(-9deg)', borderRadius: 2, zIndex: 1 }} />
+            <div style={{ position: 'absolute', top: '60%', left: '18%', width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 0 0 4px var(--brand)', transform: 'translate(-50%,-50%)', zIndex: 2 }} />
+            <div style={{ position: 'absolute', top: '44%', left: '82%', transform: 'translate(-50%,-100%)', zIndex: 2, color: 'var(--danger)' }}><MapPin size={30} fill="var(--danger)" stroke="#fff" /></div>
+            <div style={{ position: 'absolute', top: 18, left: 18, background: 'rgba(255,255,255,0.95)', padding: '10px 16px', borderRadius: 12, fontWeight: 800, fontSize: 18, zIndex: 2 }}>12 min · {aJob.dist}</div>
+          </div>
+          {onway ? (
+            <button className="btn btn-primary btn-full btn-lg" onClick={() => setJStep('arrived')}><MapPinned size={18} /> Mark as arrived</button>
+          ) : (
+            <div style={{ display: 'flex', gap: 12 }}><button className="btn btn-primary btn-full" onClick={() => setJStep('onway')}><Navigation size={18} /> Start navigation</button><button className="btn btn-outline" onClick={() => flash(`Calling ${aJob.customer}…`)}><Phone size={18} /></button></div>
+          )}
+        </div>
+      );
+    }
+
+    // ARRIVED + START (US-026/027)
+    if (jStep === 'arrived') return (
+      <div className="card" style={{ textAlign: 'center', padding: 40 }}>
+        <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--success-bg)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 18px' }}><MapPinned size={34} /></div>
+        <h2 style={{ fontSize: 26, marginBottom: 10 }}>Arrived at location</h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 15, maxWidth: 380, margin: '0 auto 24px', lineHeight: 1.6 }}>Verify with the customer to securely start the service.</p>
+        <div style={{ display: 'inline-flex', background: 'var(--bg-input)', borderRadius: 'var(--radius-full)', padding: 4, marginBottom: 24 }}>
+          <button className={`btn btn-sm ${startMode === 'otp' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setStartMode('otp')}><Lock size={15} /> Enter PIN</button>
+          <button className={`btn btn-sm ${startMode === 'qr' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setStartMode('qr')}><QrCode size={15} /> Scan QR</button>
+        </div>
+        {startMode === 'otp' ? (
+          <div style={{ maxWidth: 300, margin: '0 auto' }}>
+            <input className="form-input input-pin" placeholder="0000" maxLength={4} inputMode="numeric" style={{ borderColor: 'var(--brand)', marginBottom: 8 }} />
+            <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', marginBottom: 18 }}>Ask the customer for their 4-digit start PIN (demo: 1234)</p>
+            <button className="btn btn-primary btn-full btn-lg" onClick={() => setJStep('started')}><Lock size={16} /> Verify & start service</button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+            <QrPattern />
+            <p style={{ fontSize: 12.5, color: 'var(--text-tertiary)', maxWidth: 280 }}>Point at the customer's QR code shown in their Vizehelp app.</p>
+            <button className="btn btn-primary btn-lg" style={{ maxWidth: 300, width: '100%' }} onClick={() => setJStep('started')}><QrCode size={16} /> Simulate scan & start</button>
+          </div>
+        )}
+      </div>
+    );
+
+    // IN PROGRESS — checklist (US-028/029) + proof (US-030) + complete (US-031)
+    if (jStep === 'started') {
+      const tasks = [{ k: 'arrive', t: 'Confirmed customer & site' }, { k: 'inspect', t: 'Inspected charging port / setup' }, { k: 'assist', t: 'Performed the service' }, { k: 'photo', t: 'Captured before & after photos' }];
+      const allDone = tasks.every((x) => checklist[x.k]) && proof.before && proof.after;
+      return (
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <h2 style={{ fontSize: 24 }}>Service in progress</h2>
+            <span className="badge badge-sky"><CircleDot size={12} /> Live</span>
+          </div>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: 24, fontSize: 15 }}>Complete the enterprise SOP checklist and upload proof.</p>
+          <div className="card card-pad-sm" style={{ background: 'var(--bg-surface-2)', border: 'none', marginBottom: 22 }}>
+            <div className="kv-label" style={{ marginBottom: 14 }}>SOP checklist</div>
+            {tasks.map((task, i) => (
+              <div key={task.k} onClick={() => setChecklist({ ...checklist, [task.k]: !checklist[task.k] })} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 0', borderBottom: i < tasks.length - 1 ? '1px solid var(--border-light)' : 'none', cursor: 'pointer' }}>
+                <div style={{ width: 24, height: 24, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: checklist[task.k] ? 'none' : '2px solid var(--border-medium)', background: checklist[task.k] ? 'var(--success)' : 'transparent', color: '#fff' }}>{checklist[task.k] && <Check size={14} />}</div>
+                <div style={{ fontSize: 14.5, fontWeight: 500, textDecoration: checklist[task.k] ? 'line-through' : 'none', color: checklist[task.k] ? 'var(--text-tertiary)' : 'var(--text-primary)' }}>{task.t}</div>
+              </div>
+            ))}
+          </div>
+          <div className="grid-2" style={{ marginBottom: 24 }}>
+            <UploadTile done={proof.before} label="Before photo" onClick={() => setProof({ ...proof, before: true })} />
+            <UploadTile done={proof.after} label="After photo" onClick={() => setProof({ ...proof, after: true })} />
+          </div>
+          <button className="btn btn-success btn-full btn-lg" disabled={!allDone} onClick={() => setJStep('waiting')}><CheckCircle size={18} /> {allDone ? 'Mark service completed' : 'Complete all steps to finish'}</button>
+        </div>
+      );
+    }
+
+    // WAITING for customer confirmation (US-032)
+    if (jStep === 'waiting') return (
+      <div className="card" style={{ textAlign: 'center', padding: 48 }}>
+        <div style={{ width: 92, height: 92, borderRadius: '50%', background: 'var(--success-bg)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}><CheckCircle size={48} /></div>
+        <h2 style={{ fontSize: 26, marginBottom: 12 }}>Awaiting customer confirmation</h2>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 15, maxWidth: 460, margin: '0 auto 24px', lineHeight: 1.6 }}>Service marked complete. Once {aJob.customer} confirms on their device, earnings of <b style={{ color: 'var(--success)' }}>${aJob.earn}.00</b> are released. Use the demo console below to simulate the response.</p>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--text-tertiary)', fontSize: 13.5 }}><RefreshCw size={15} className="spin" /> Waiting for confirmation…</div>
+      </div>
+    );
+
+    return null;
+  }
+
+  function renderSchedule() {
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 6 }}>Availability schedule</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Control when the enterprise can assign you scheduled jobs.</p>
+        <div className="grid-21">
+          <div className="card">
+            <div className="card-header"><div className="card-title">Working days & hours</div></div>
+            <div className="form-group"><label className="form-label">Active days</label>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{WEEK_DAYS.map((d) => (
+                <div key={d} className={`pill pill-day ${avf.days.includes(d) ? 'active' : ''}`} onClick={() => setAvf({ ...avf, days: avf.days.includes(d) ? avf.days.filter((x) => x !== d) : [...avf.days, d] })}>{d[0]}</div>
+              ))}</div>
+            </div>
+            <div className="grid-2">
+              <div className="form-group"><label className="form-label">Start time</label><input className="form-input" type="time" value={avf.start} onChange={(e) => setAvf({ ...avf, start: e.target.value })} /></div>
+              <div className="form-group"><label className="form-label">End time</label><input className="form-input" type="time" value={avf.end} onChange={(e) => setAvf({ ...avf, end: e.target.value })} /></div>
+            </div>
+            <button className="btn btn-primary" onClick={() => flash('Availability saved')}>Save schedule</button>
+          </div>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div className="card-title">Job preferences</div>
+            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
+              <div><div style={{ fontWeight: 600, fontSize: 14.5 }}>Instant job offers</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Receive on-demand dispatches</div></div>
+              <Toggle on={avf.instant} onClick={() => setAvf({ ...avf, instant: !avf.instant })} />
+            </label>
+            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
+              <div><div style={{ fontWeight: 600, fontSize: 14.5 }}>Scheduled jobs</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Accept pre-booked assignments</div></div>
+              <Toggle on={avf.sched} onClick={() => setAvf({ ...avf, sched: !avf.sched })} />
+            </label>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderEarnings() {
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 6 }}>Earnings</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Track payouts, tips and bonuses — all in USD.</p>
+        <div className="grid-21" style={{ marginBottom: 24 }}>
+          <div className="hero-card">
+            <span style={{ fontSize: 13.5, fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>TOTAL EARNED</span>
+            <div style={{ fontSize: 48, fontWeight: 800, letterSpacing: '-0.03em', margin: '6px 0 18px' }}>${earnings.total.toLocaleString()}.00</div>
+            <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+              <div><div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)' }}>Tips</div><b style={{ fontSize: 18 }}>${earnings.tips}</b></div>
+              <div><div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)' }}>Bonuses</div><b style={{ fontSize: 18 }}>${earnings.bonus}</b></div>
+              <div><div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)' }}>Deductions</div><b style={{ fontSize: 18 }}>-${earnings.deduct}</b></div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <StatCard icon={<Wallet size={24} />} bg="var(--success-bg)" color="var(--success)" value={`$${earnings.today}`} label="Today" />
+            <StatCard icon={<Clock size={24} />} bg="var(--warning-bg)" color="var(--warning)" value={`$${earnings.pending}`} label="Pending payout" />
+            <StatCard icon={<CheckCircle size={24} />} bg="var(--brand-light)" color="var(--brand)" value={`$${earnings.paid.toLocaleString()}`} label="Total paid out" />
+          </div>
+        </div>
+
+        <div className="card" style={{ marginBottom: 24 }}>
+          <div className="card-header"><div className="card-title">Payout history</div></div>
+          <div className="table-container"><table>
+            <thead><tr><th>Date</th><th>Account</th><th>Status</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
+            <tbody>{PAYOUTS.map((p, i) => (
+              <tr key={i}><td style={{ fontWeight: 600 }}>{p.date}</td><td style={{ color: 'var(--text-secondary)' }}>{p.acct}</td><td><StatusPill status={p.status} /></td><td style={{ textAlign: 'right', fontWeight: 700, color: p.status === 'paid' ? 'var(--success)' : p.status === 'failed' ? 'var(--danger)' : 'var(--text-primary)' }}>${p.amount}.00</td></tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+
+        <div className="card">
+          <div className="card-header"><div className="card-title">Job-wise breakdown</div><button className="btn btn-outline btn-sm" onClick={() => flash('Exporting CSV…')}><Download size={14} /> Export CSV</button></div>
+          <div className="table-container"><table>
+            <thead><tr><th>Job ID</th><th>Type</th><th>Date</th><th>Status</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
+            <tbody>{jobs.filter((j) => ['completed', 'disputed'].includes(j.status)).map((j) => (
+              <tr key={j.id}><td style={{ fontWeight: 600 }}>{j.id}</td><td>{j.type}</td><td style={{ color: 'var(--text-secondary)' }}>{j.date}</td><td><StatusPill status={j.status === 'completed' ? 'paid' : 'pending'} /></td><td style={{ textAlign: 'right', fontWeight: 700, color: j.status === 'completed' ? 'var(--success)' : 'var(--text-primary)' }}>${j.earn}.00</td></tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderHistory() {
+    const filters = [['all', 'All'], ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['declined', 'Declined'], ['disputed', 'Disputed']];
+    const rows = jobs.filter((j) => ['completed', 'cancelled', 'declined', 'disputed'].includes(j.status)).filter((j) => histFilter === 'all' || j.status === histFilter);
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 6 }}>Job history</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 22 }}>Review completed, cancelled, declined and disputed jobs.</p>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>{filters.map(([k, l]) => (
+          <div key={k} className={`pill ${histFilter === k ? 'active' : ''}`} onClick={() => setHistFilter(k)}>{l}</div>
+        ))}</div>
+        <div className="card">
+          <div className="table-container"><table>
+            <thead><tr><th>Job ID</th><th>Type</th><th>Area</th><th>Date</th><th>Status</th><th style={{ textAlign: 'right' }}>Earned</th></tr></thead>
+            <tbody>{rows.length === 0 ? (
+              <tr><td colSpan={6} style={{ textAlign: 'center', padding: 40, color: 'var(--text-tertiary)' }}>No jobs in this category.</td></tr>
+            ) : rows.map((j) => (
+              <tr key={j.id}><td style={{ fontWeight: 600 }}>{j.id}</td><td>{j.type}</td><td style={{ color: 'var(--text-secondary)' }}>{j.area}</td><td style={{ color: 'var(--text-secondary)' }}>{j.date}</td><td><StatusPill status={j.status} /></td><td style={{ textAlign: 'right', fontWeight: 700, color: j.status === 'completed' ? 'var(--success)' : 'var(--text-tertiary)' }}>{j.status === 'completed' ? `$${j.earn}.00` : '—'}</td></tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderProfile() {
+    return (
+      <div className="animate-fade">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 24, gap: 16, flexWrap: 'wrap' }}>
+          <div><h1 style={{ fontSize: 30, marginBottom: 6 }}>My profile</h1><p style={{ color: 'var(--text-secondary)', fontSize: 16 }}>Your Buddy account & enterprise mapping.</p></div>
+          <button className={`btn ${editProfile ? 'btn-primary' : 'btn-outline'}`} onClick={() => { if (editProfile) flash('Profile updated'); setEditProfile(!editProfile); }}>{editProfile ? <><Check size={16} /> Save changes</> : <><Pencil size={16} /> Edit profile</>}</button>
+        </div>
+
+        <div className="card" style={{ marginBottom: 20, display: 'flex', gap: 20, alignItems: 'center', background: 'var(--grad-soft)', border: 'none', flexWrap: 'wrap' }}>
+          <div className="avatar" style={{ width: 72, height: 72, fontSize: 26 }}>{pf.firstName[0]}{pf.lastName[0]}</div>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <h2 style={{ fontSize: 22 }}>{pf.firstName} {pf.lastName}</h2>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <span className="badge badge-success"><ShieldCheck size={12} /> Verified Buddy</span>
+              <span className="badge badge-blue"><Building2 size={12} /> {ENTERPRISE.code}</span>
+              <span className="badge badge-warning"><Star size={12} /> 4.9 rating</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid-21">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div className="card">
+              <div className="card-header"><div className="card-title">Contact details</div></div>
+              <div className="grid-2" style={{ gap: 16 }}>
+                <div><div className="kv-label">Full name</div><div style={{ fontWeight: 700 }}>{pf.firstName} {pf.lastName}</div></div>
+                <div><div className="kv-label">Date of birth</div><div style={{ fontWeight: 700 }}>{pf.dob}</div></div>
+                <div className="form-group" style={{ marginBottom: 0 }}><label className="form-label">Email</label><input className="form-input" value={pf.email} readOnly={!editProfile} onChange={(e) => setPf({ ...pf, email: e.target.value })} style={{ background: editProfile ? 'var(--bg-surface)' : 'var(--bg-input)' }} /></div>
+                <div className="form-group" style={{ marginBottom: 0 }}><label className="form-label">Phone</label><input className="form-input" value={phone} readOnly={!editProfile} onChange={(e) => setPhone(e.target.value)} style={{ background: editProfile ? 'var(--bg-surface)' : 'var(--bg-input)' }} /></div>
+                <div className="form-group span-2" style={{ marginBottom: 0 }}><label className="form-label">Service address</label><input className="form-input" value={`${af.street}, ${af.city} ${af.state} ${af.zip}`} readOnly={!editProfile} onChange={(e) => setAf({ ...af, street: e.target.value })} style={{ background: editProfile ? 'var(--bg-surface)' : 'var(--bg-input)' }} /></div>
+                <div className="form-group" style={{ marginBottom: 0 }}><label className="form-label">Language</label><select className="form-input" value={pf.lang} disabled={!editProfile} onChange={(e) => setPf({ ...pf, lang: e.target.value })} style={{ background: editProfile ? 'var(--bg-surface)' : 'var(--bg-input)' }}><option>English</option><option>Spanish</option><option>Vietnamese</option></select></div>
+              </div>
+            </div>
+            <div className="card">
+              <div className="card-header"><div className="card-title">Emergency contact</div></div>
+              <div className="grid-2" style={{ gap: 16 }}>
+                <div className="form-group" style={{ marginBottom: 0 }}><label className="form-label">Name</label><input className="form-input" value={emf.name} readOnly={!editProfile} onChange={(e) => setEmf({ ...emf, name: e.target.value })} style={{ background: editProfile ? 'var(--bg-surface)' : 'var(--bg-input)' }} /></div>
+                <div className="form-group" style={{ marginBottom: 0 }}><label className="form-label">Phone</label><input className="form-input" value={emf.phone} readOnly={!editProfile} onChange={(e) => setEmf({ ...emf, phone: e.target.value })} style={{ background: editProfile ? 'var(--bg-surface)' : 'var(--bg-input)' }} /></div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div className="card">
+              <div className="card-header"><div className="card-title">Assigned services</div></div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {svcs.map((id) => { const s = SVC(id); return (
+                  <div key={id} style={{ display: 'flex', gap: 12, alignItems: 'center' }}><div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--brand-light)', color: 'var(--brand)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Ic name={s.icon} size={17} /></div><div style={{ fontWeight: 600, fontSize: 14.5 }}>{s.label}</div></div>
+                ); })}
+              </div>
+            </div>
+            <div className="card">
+              <div className="card-header"><div className="card-title">Verification</div></div>
+              {[['Identity', 'verified'], ['Background (FCRA)', 'verified'], ['Payout method', 'verified'], ['Training', 'pending']].map(([l, s]) => (
+                <div key={l} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0' }}><span style={{ fontWeight: 600, fontSize: 14 }}>{l}</span><StatusPill status={s} /></div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderDocuments() {
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 6 }}>Documents</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Keep your documents current to stay compliant and eligible.</p>
+        <div className="grid-2">
+          {DOCUMENTS.map((d) => (
+            <div key={d.id} className="card" style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+              <div style={{ width: 48, height: 48, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: d.status === 'verified' ? 'var(--success-bg)' : d.status === 'expiring' ? 'var(--warning-bg)' : 'var(--brand-light)', color: d.status === 'verified' ? 'var(--success)' : d.status === 'expiring' ? 'var(--warning)' : 'var(--brand)' }}><FileText size={22} /></div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{d.name}</div>
+                <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{d.sub}{d.exp !== '—' && ` · expires ${d.exp}`}</div>
+                <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}><StatusPill status={d.status} />{(d.status === 'expiring' || d.status === 'pending') && <button className="btn btn-outline btn-sm" onClick={() => flash(`Re-upload started for ${d.name}`)}><Upload size={13} /> Re-upload</button>}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function renderNotifs() {
+    return (
+      <div className="animate-fade">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 24, gap: 16, flexWrap: 'wrap' }}>
+          <div><h1 style={{ fontSize: 30, marginBottom: 6 }}>Notifications</h1><p style={{ color: 'var(--text-secondary)', fontSize: 16 }}>Jobs, approvals, payments & alerts.</p></div>
+          {unread > 0 && <button className="btn btn-outline btn-sm" onClick={() => setNotifs(notifs.map((n) => ({ ...n, read: true })))}><Check size={15} /> Mark all read</button>}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {notifs.map((n) => (
+            <div key={n.id} className="card" style={{ display: 'flex', gap: 16, alignItems: 'flex-start', borderLeft: n.read ? '1px solid var(--border-light)' : '4px solid var(--brand)' }} onClick={() => setNotifs(notifs.map((x) => x.id === n.id ? { ...x, read: true } : x))}>
+              <div style={{ width: 46, height: 46, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: n.type === 'payout' ? 'var(--success-bg)' : n.type === 'job' ? 'var(--brand-light)' : 'var(--sky-soft)', color: n.type === 'payout' ? 'var(--success)' : n.type === 'job' ? 'var(--brand)' : 'var(--sky)' }}>{n.type === 'job' ? <Briefcase size={22} /> : n.type === 'payout' ? <Wallet size={22} /> : <BellRing size={22} />}</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 3 }}><div style={{ fontWeight: 700, fontSize: 15.5 }}>{n.title}{!n.read && <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--brand)', marginLeft: 8, verticalAlign: 'middle' }} />}</div><div style={{ fontSize: 12.5, color: 'var(--text-tertiary)', whiteSpace: 'nowrap' }}>{n.time}</div></div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.5 }}>{n.body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  function renderSupport() {
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 6 }}>Help & support</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Get help with onboarding, jobs, payments, the app or safety.</p>
+        <div className="grid-3" style={{ marginBottom: 24 }}>
+          {[{ ic: <MessageSquare size={22} />, t: 'Live chat', s: 'Avg. reply 2 min' }, { ic: <Phone size={22} />, t: 'Call support', s: ENTERPRISE.support }, { ic: <Shield size={22} />, t: 'Safety center', s: 'Emergency tools' }].map((c, i) => (
+            <div key={i} className="card card-hover" style={{ cursor: 'pointer', textAlign: 'center' }} onClick={() => i === 2 ? setShowSafety(true) : flash(`Opening ${c.t}…`)}>
+              <div style={{ width: 50, height: 50, borderRadius: 14, background: 'var(--brand-light)', color: 'var(--brand)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>{c.ic}</div>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>{c.t}</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{c.s}</div>
+            </div>
+          ))}
+        </div>
+        <div className="grid-21">
+          <div className="card">
+            <div className="card-header"><div className="card-title">Raise a support ticket</div></div>
+            <div className="form-group"><label className="form-label">Issue category</label><select className="form-input"><option>Onboarding / approval</option><option>Payment missing</option><option>Job cancellation issue</option><option>Customer dispute</option><option>App glitch</option><option>Safety concern</option></select></div>
+            <div className="form-group"><label className="form-label">Related job ID (optional)</label><input className="form-input" placeholder="e.g. JOB-1002" /></div>
+            <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" placeholder="Describe the issue in detail…" /></div>
+            <button className="btn btn-primary" onClick={() => flash('Ticket submitted to enterprise support')}>Submit ticket</button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div className="card">
+              <div className="card-title" style={{ marginBottom: 14 }}>FAQs</div>
+              {HELP_TOPICS.map((f, i) => (
+                <div key={i} style={{ borderBottom: i < HELP_TOPICS.length - 1 ? '1px solid var(--border-light)' : 'none' }}>
+                  <div onClick={() => setOpenFaq(openFaq === i ? -1 : i)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '13px 0', cursor: 'pointer', gap: 10 }}><span style={{ fontWeight: 600, fontSize: 14 }}>{f.q}</span><ChevronDown size={17} style={{ transform: openFaq === i ? 'rotate(180deg)' : 'none', transition: 'var(--t)', color: 'var(--text-tertiary)', flexShrink: 0 }} /></div>
+                  {openFaq === i && <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.6, paddingBottom: 14 }}>{f.a}</p>}
+                </div>
+              ))}
+            </div>
+            <div className="card" style={{ background: 'var(--bg-surface-2)', border: 'none' }}>
+              <div className="card-title" style={{ marginBottom: 14, fontSize: 15 }}>Recent tickets</div>
+              <div style={{ background: 'var(--bg-surface)', padding: 14, borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-xs)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}><span style={{ fontWeight: 700, fontSize: 14 }}>TKT-9942</span><span className="badge badge-warning">In review</span></div>
+                <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Submitted 2 days ago · JOB-1002 payment holdup.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderSettings() {
+    const Row = ({ label, sub, k }) => (
+      <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '12px 0', borderBottom: '1px solid var(--border-light)' }}>
+        <div><div style={{ fontWeight: 600, fontSize: 14.5 }}>{label}</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{sub}</div></div>
+        <Toggle on={settings[k]} onClick={() => setSettings({ ...settings, [k]: !settings[k] })} />
+      </label>
+    );
+    return (
+      <div className="animate-fade">
+        <h1 style={{ fontSize: 30, marginBottom: 6 }}>Settings</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: 16, marginBottom: 28 }}>Notifications, permissions, privacy and session.</p>
+        <div className="grid-2">
+          <div className="card">
+            <div className="card-header"><div className="card-title">Notifications & permissions</div></div>
+            <Row label="Push notifications" sub="Jobs, payouts & approvals" k="push" />
+            <Row label="Location tracking" sub="Active jobs only" k="locTrack" />
+            <Row label="Instant job offers" sub="On-demand dispatches" k="instant" />
+            <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', padding: '12px 0' }}>
+              <div><div style={{ fontWeight: 600, fontSize: 14.5 }}>Marketing emails</div><div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Tips & promotions</div></div>
+              <Toggle on={settings.marketing} onClick={() => setSettings({ ...settings, marketing: !settings.marketing })} />
+            </label>
+            <div className="form-group" style={{ marginTop: 12, marginBottom: 0 }}><label className="form-label">App language</label><select className="form-input"><option>English (US)</option><option>Español</option><option>Tiếng Việt</option></select></div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <div className="card" style={{ borderLeft: '4px solid var(--brand)' }}>
+              <div className="card-header"><div><div className="card-title">Security & data</div><div className="card-sub">Enterprise isolation & audit (US-045)</div></div><ShieldCheck size={22} style={{ color: 'var(--brand)' }} /></div>
+              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 11 }}>
+                {['Your data is isolated to ' + ENTERPRISE.name, 'All profile & job actions are audit-logged', 'Bank & tax details are encrypted at rest', 'Two-factor login via SMS OTP'].map((t) => (
+                  <li key={t} style={{ display: 'flex', gap: 9, fontSize: 13.5, alignItems: 'flex-start' }}><Lock size={15} style={{ color: 'var(--brand)', flexShrink: 0, marginTop: 2 }} /> {t}</li>
+                ))}
+              </ul>
+              <button className="btn btn-outline btn-full btn-sm" style={{ marginTop: 16 }} onClick={() => flash('Opening audit log…')}><ClipboardList size={14} /> View my activity log</button>
+            </div>
+            <button className="btn btn-danger-soft btn-full" onClick={goLogout}><LogOut size={16} /> Log out securely</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 }
